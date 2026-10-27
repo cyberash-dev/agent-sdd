@@ -23,6 +23,16 @@ landed.
   or installs agent rules. Spec: `BEH-081..084`, `CTR-033`, `CTR-034`,
   `POL-005`, `DLT-012`; `SUR-001` takes a minor bump to `0.4.0`.
 
+### Fixed
+
+- **`surface_member_drift` orders plain-integer versions numerically.** Case B
+  of `BEH-075` compared a non-semver `surface_impact.intended_version` with
+  the Surface's `version` by string inequality, so a Surface at `"14"` reddened
+  the approved Delta that had bumped it to `"13"` as if the Surface were
+  behind. When both values are plain integers they are now compared as
+  numbers; any other non-semver pair keeps the inequality rule. Spec:
+  `DLT-013`.
+
 ## [2.1.1] — 2026-10-22
 
 ### Changed

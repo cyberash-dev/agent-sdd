@@ -388,6 +388,74 @@ test("ruleSurfaceMemberDrift fires when a non-semver intended_version differs fr
 	assert.equal(violations[0]!.expected, "v2-beta");
 });
 
+test("ruleSurfaceMemberDrift does not fire when an integer Surface version is past an integer intended_version", () => {
+	// @covers sdd-cli:BEH-075
+	// @covers sdd-cli:DLT-013
+	const surface = record({
+		id: "fixture:SUR-001",
+		template: "Surface",
+		lifecycleStatus: "approved",
+		parsed: { version: "14", members: ["fixture:CTR-001"] },
+	});
+	const supersededDelta = record({
+		id: "fixture:DLT-001",
+		template: "Delta",
+		lifecycleStatus: "approved",
+		parsed: {
+			surface_impact: [{ id: "fixture:SUR-001", intended_version: "13" }],
+		},
+	});
+
+	assert.equal(
+		ruleSurfaceMemberDrift(viewWith([surface, supersededDelta])).length,
+		0,
+	);
+});
+
+test("ruleSurfaceMemberDrift orders integer versions numerically, not lexicographically", () => {
+	// @covers sdd-cli:BEH-075
+	// @covers sdd-cli:DLT-013
+	const surface = record({
+		id: "fixture:SUR-001",
+		template: "Surface",
+		lifecycleStatus: "approved",
+		parsed: { version: "10", members: ["fixture:CTR-001"] },
+	});
+	const delta = record({
+		id: "fixture:DLT-001",
+		template: "Delta",
+		lifecycleStatus: "approved",
+		parsed: {
+			surface_impact: [{ id: "fixture:SUR-001", intended_version: "2" }],
+		},
+	});
+
+	assert.equal(ruleSurfaceMemberDrift(viewWith([surface, delta])).length, 0);
+});
+
+test("ruleSurfaceMemberDrift fires when an integer Surface version is behind an integer intended_version", () => {
+	// @covers sdd-cli:BEH-075
+	// @covers sdd-cli:DLT-013
+	const surface = record({
+		id: "fixture:SUR-001",
+		template: "Surface",
+		lifecycleStatus: "approved",
+		parsed: { version: "13", members: ["fixture:CTR-001"] },
+	});
+	const delta = record({
+		id: "fixture:DLT-001",
+		template: "Delta",
+		lifecycleStatus: "approved",
+		parsed: {
+			surface_impact: [{ id: "fixture:SUR-001", intended_version: "14" }],
+		},
+	});
+
+	const violations = ruleSurfaceMemberDrift(viewWith([surface, delta]));
+	assert.equal(violations.length, 1);
+	assert.equal(violations[0]!.actual, "13");
+});
+
 test("ruleSurfaceMemberDrift ignores a proposed Delta's surface_impact", () => {
 	// @covers sdd-cli:BEH-075
 	const surface = record({

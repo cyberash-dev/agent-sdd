@@ -2637,7 +2637,9 @@ given: |
   - case B: an approved Delta declares surface_impact { id: <SUR>,
     intended_version: <V> } while <SUR>.version is behind <V>; a <SUR>.version
     at or past <V> was carried there by a later Delta and is consistent. When
-    <V> does not parse as semver, any difference from <SUR>.version counts.
+    <V> and <SUR>.version are both plain integers they are ordered
+    numerically (DLT-013); when <V> is neither semver nor a plain integer,
+    any difference from <SUR>.version counts.
 when: |
   user runs `sdd ready`
 then: |
@@ -2665,6 +2667,7 @@ test_obligation:
     - Surface past an approved Delta surface_impact intended_version
       (superseded by a later Delta, negative case)
     - non-semver intended_version differing from Surface.version
+    - plain-integer intended_version behind / at / past Surface.version (DLT-013)
     - consistent surface (negative case)
   failure_scenarios:
     - drift reported as green
@@ -9726,6 +9729,80 @@ tests_new_behavior:
 caveats:
   - "POL-001 (security-owner) and INV-002 (tech-lead, stability contractual) are approved; their carve-outs are the human owner's gate (SDD §7.5). A contractual predicate change formally cascades to every Surface whose members reference them (SUR-002 via CTR-003, SUR-015, SUR-016); the bump chosen here is minor on SUR-001 only, as DLT-004 did for SUR-016, and the owner decides at approval whether a wider cascade applies. The agent drafts this Delta, POL-005, CTR-033/034 and BEH-081..084 as proposed and stops."
   - "BL-001's freshness_token goes stale once src and tests change; a `sdd refresh` plus token re-record is required before implementation-valid (mirrors DLT-004)."
+---
+```
+
+```yaml
+---
+id: sdd-cli:DLT-013
+type: Delta
+lifecycle:
+  status: approved
+  approval_record:
+    owner_role: tech-lead
+    approver_identity: cyberash
+    timestamp: 2026-09-24T08:50:46.139Z
+    change_request: https://st.yandex-team.ru/ARTELPIPELINE-70
+    scope: first-time-approval
+partition_id: sdd-cli
+title: "surface_member_drift compares plain-integer Surface versions numerically"
+target_ids:
+  - sdd-cli:BEH-075    # case B: integer versions ordered numerically, not by inequality
+kind: replace
+compatibility_action: ignore
+baseline_version: sdd-cli:BL-001@v2.1.0
+description: |
+  BEH-075 case B treats every intended_version that is not semver as
+  "any difference from Surface.version counts". Specs that version their
+  Surfaces with plain integers ("13", "14") therefore report a drift for
+  every earlier approved Delta as soon as a later Delta bumps the Surface:
+  the older Delta's intended_version "13" differs from the current "14"
+  although the Surface is past it, so `sdd ready` never returns to 0 after
+  the second bump. The fix orders plain integers numerically, exactly as
+  semver triples are ordered today: a Surface at or past the intended
+  integer is consistent, a Surface behind it drifts. Strings that are
+  neither semver nor a plain integer keep the inequality rule.
+
+  Transition applied at finalize (manual edit of the approved BEH-075, the
+  DLT-004 / DLT-012 precedent): the given-clause sentence "When <V> does not
+  parse as semver, any difference from <SUR>.version counts." becomes
+  "When <V> and <SUR>.version are both plain integers they are ordered
+  numerically; when <V> is neither semver nor a plain integer, any
+  difference from <SUR>.version counts."; boundary_classes gains
+  "plain-integer intended_version behind / at / past Surface.version".
+
+  compatibility_action=ignore: `sdd ready` output shape is unchanged; the
+  only observable change is fewer surface_member_drift violations on
+  integer-versioned Surfaces that are already past the intended version.
+tests_old_behavior:
+  - tests/unit/ReadyRules.test.ts "fires when a non-semver intended_version
+    differs from Surface.version" ("v2-beta" vs "1.0.0") stays green — the
+    inequality rule still governs non-integer, non-semver strings
+  - every existing semver case in tests/unit/ReadyRules.test.ts stays green
+tests_new_behavior:
+  - tests/unit/ReadyRules.test.ts "does not fire when an integer Surface
+    version is past an integer intended_version" ("14" vs "13")
+  - tests/unit/ReadyRules.test.ts "orders integer versions numerically, not
+    lexicographically" ("10" vs "2" is past, no violation)
+  - tests/unit/ReadyRules.test.ts "fires when an integer Surface version is
+    behind an integer intended_version" ("13" vs "14")
+test_obligation:
+  predicate: |
+    ruleSurfaceMemberDrift with an approved Delta whose surface_impact
+    intended_version is a plain integer emits no violation when
+    Surface.version is a plain integer numerically at or past it (including
+    "10" vs "2"), and one violation when Surface.version is numerically
+    behind it; a non-integer, non-semver intended_version still fires on
+    any difference.
+  test_template: unit
+  boundary_classes:
+    - integer Surface past integer intended_version (no violation)
+    - integer Surface numerically past but lexicographically behind (no violation)
+    - integer Surface behind integer intended_version (violation)
+    - non-integer non-semver intended_version differing (violation, unchanged)
+  failure_scenarios:
+    - drift reported for a superseded integer bump
+    - '"10" treated as behind "2"'
 ---
 ```
 

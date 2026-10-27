@@ -265,6 +265,11 @@ export function isVersionBehind(
 	actual: string | null,
 	intended: string,
 ): boolean {
+	const actualInteger = actual === null ? null : parsePlainInteger(actual);
+	const intendedInteger = parsePlainInteger(intended);
+	if (actualInteger !== null && intendedInteger !== null) {
+		return actualInteger < intendedInteger;
+	}
 	const a = actual === null ? null : parseSemver(actual);
 	const i = parseSemver(intended);
 	if (a === null || i === null) {
@@ -283,6 +288,11 @@ interface ParsedSemver {
 	major: number;
 	minor: number;
 	patch: number;
+}
+
+/* BEH-075 / DLT-013: plain-integer Surface versions ("13") order numerically. */
+function parsePlainInteger(v: string): number | null {
+	return /^\d+$/.test(v.trim()) ? Number.parseInt(v.trim(), 10) : null;
 }
 
 function parseSemver(v: string): ParsedSemver | null {
