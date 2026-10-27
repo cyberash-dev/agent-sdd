@@ -9,6 +9,7 @@ import {
 	dispatchCheck,
 	dispatchDoctor,
 	dispatchFinalize,
+	dispatchInit,
 	dispatchInstall,
 	dispatchLint,
 	dispatchPlan,
@@ -81,6 +82,9 @@ export async function main(
 		}
 		if (parsed.subcommand === "install") {
 			return await dispatchInstall(parsed);
+		}
+		if (parsed.subcommand === "init") {
+			return await dispatchInit(parsed, cwd);
 		}
 		if (parsed.subcommand === "ready") {
 			return await dispatchReady(parsed, cwd);

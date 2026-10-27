@@ -45,6 +45,32 @@ cd ../consumer && npm install --save-dev /path/to/agent-sdd-1.4.0.tgz
 
 ## Цикл свежести/спецификации
 
+### `sdd init`
+
+Превратить git-репозиторий в SDD-проект: записать `.sdd/config.json` и файл
+спецификации (19 §-секций, запись `Partition`, `BrownfieldBaseline` в статусе
+`proposed`, чьи токен и sha коммита совпадают с `sdd token` на `HEAD`).
+Ничего не стейджит, не коммитит и не ставит правила агента; не перезаписывает.
+
+```sh
+sdd init --partition my-partition                      # spec/spec.md, область src tests package.json
+sdd init --partition my-partition --spec-file docs/spec.md \
+         --discovery-scope lib --discovery-scope cmd     # повторяемый, порядок сохраняется
+sdd init --partition my-partition --format=json
+```
+
+Флаги: `--spec-file` (по умолчанию `spec/spec.md`), `--discovery-scope`
+(повторяемый; по умолчанию `src`, `tests`, `package.json`), `--baseline-version`
+(по умолчанию `init-<YYYY-MM-DD>`), `--test-paths` (по умолчанию
+`tests/**/*.test.ts`).
+
+JSON-конверт: `{format_version, ok, config_path, spec_path, partition, baseline_id}`.
+Выход 1 `already-initialised`, если любой из двух файлов уже есть; выход 2
+`invalid-partition-name` вне грамматики `^[a-z][a-z0-9-]*(:[a-z][a-z0-9-]*)*$`;
+выход 3 вне git-рабочей копии. В репозитории без коммитов пишутся плейсхолдеры
+из 40/64 нулей. Дальше: `sdd lint`, затем `sdd approve --id <partition>:BL-001 …`
++ `sdd finalize`.
+
 ### `sdd token`
 
 Вычислить и напечатать текущий отпечаток области на `HEAD`.

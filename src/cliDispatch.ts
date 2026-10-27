@@ -7,6 +7,9 @@ import { NodeCheckFileReader } from "./features/check/adapters/outbound/NodeChec
 import { CliDoctorHandler } from "./features/doctor/adapters/inbound/CliDoctorHandler.js";
 import { NodeRegistryReader } from "./features/doctor/adapters/outbound/NodeRegistryReader.js";
 import { CliFinalizeHandler } from "./features/finalize/adapters/inbound/CliFinalizeHandler.js";
+import { CliInitHandler } from "./features/init/adapters/inbound/CliInitHandler.js";
+import { NodeInitFileSystem } from "./features/init/adapters/outbound/NodeInitFileSystem.js";
+import { SystemInitClock } from "./features/init/adapters/outbound/SystemInitClock.js";
 import { NodeFinalizeFileSystem } from "./features/finalize/adapters/outbound/NodeFinalizeFileSystem.js";
 import { NodePlanRepo } from "./features/finalize/adapters/outbound/NodePlanRepo.js";
 import { SystemFinalizeClock } from "./features/finalize/adapters/outbound/SystemFinalizeClock.js";
@@ -284,6 +287,30 @@ export function dispatchInstall(parsed: ParsedArgv): Promise<CommandResult> {
 	return command.execute(
 		install.target,
 		{ dryRun: install.dryRun, scope: install.scope },
+		parsed.format === "json" ? "json" : "human",
+	);
+}
+
+export async function dispatchInit(
+	parsed: ParsedArgv,
+	cwd: string,
+): Promise<CommandResult> {
+	const init = parsed.command?.init;
+	if (init === undefined) {
+		return {
+			exitCode: 2,
+			stdout: "",
+			stderr: `${COMMAND_HELP.init}\n`,
+		};
+	}
+	const command = new CliInitHandler({
+		fs: new NodeInitFileSystem(),
+		git: await resolveVcs(cwd),
+		clock: new SystemInitClock(),
+	});
+	return command.execute(
+		cwd,
+		init,
 		parsed.format === "json" ? "json" : "human",
 	);
 }

@@ -146,11 +146,13 @@ lifecycle:
     scope: first-time-approval
 partition_id: sdd-cli
 name: sdd-cli/cli
-version: "0.3.0"
+version: "0.4.0"
 boundary_type: cli
 members:
   - sdd-cli:CTR-001
   - sdd-cli:CTR-002
+  - sdd-cli:CTR-033
+  - sdd-cli:CTR-034
 consumer_compat_policy: semver_per_surface
 notes: |
   v0.3.0 — additive: new subcommand `record` (`record list`,
@@ -4779,6 +4781,270 @@ test_obligation:
 ---
 ```
 
+```yaml
+---
+id: sdd-cli:BEH-081
+type: Behavior
+lifecycle:
+  status: approved
+  approval_record:
+    owner_role: tech-lead
+    approver_identity: cyberash
+    timestamp: 2026-09-24T08:31:02.443Z
+    change_request: https://st.yandex-team.ru/ARTELPIPELINE-70
+    scope: first-time-approval
+partition_id: sdd-cli
+title: sdd init --partition <name> — scaffold .sdd/config.json and the spec file
+given: |
+  - cwd is inside a git working tree; `git` binary is on PATH; <repo_root> is
+    the working-tree root
+  - neither <repo_root>/.sdd/config.json nor <repo_root>/<spec-file> exists
+  - --partition <name> matches ^[a-z][a-z0-9-]*(:[a-z][a-z0-9-]*)*$
+    (the partition grammar of CST-007 / CTR-015)
+  - optional flags with defaults (CTR-033): --spec-file spec/spec.md,
+    --discovery-scope (repeatable) src, tests, package.json,
+    --baseline-version init-<YYYY-MM-DD> (local calendar date),
+    --test-paths tests/**/*.test.ts, --format human
+when: user runs `sdd init --partition <name>` (with optional flags)
+then: |
+  - writes <repo_root>/.sdd/config.json validating against CTR-003 + CTR-015:
+      spec_file        = <spec-file>
+      baseline_id      = "<name>:BL-001"
+      discovery_scope  = the --discovery-scope values in argv order
+      mechanism        = "git_tree_hash_v1"
+      footprint        = { binding_id_prefix: "IMP-", binding_field: "binding" }
+      lint.spec_files  = [<spec-file>]
+      partitions.<name> = { spec_paths: [<spec-file>], test_paths: [<test-paths>] }
+  - writes <repo_root>/<spec-file>, creating parent directories, holding the
+    19 numbered sections of SDD §2 in order, a Partition record with
+    id <name> (default_policy_set [], unmodeled_budget with current 0,
+    baseline_value 0, baseline_at = the calendar date, trend
+    monotonic_non_increasing) under "3. Partition", and a BrownfieldBaseline
+    record <name>:BL-001 under "4. Brownfield baseline" with:
+      lifecycle.status     = proposed (approval_record not_applicable_for_proposed)
+      baseline_version     = the --baseline-version value (the label Deltas
+                             cite as <name>:BL-001@<baseline_version>)
+      discovery_scope      = the same scope list as the config
+      coverage_evidence    = one entry per scope path {path, kind
+                             git_tree_hash_v1, reference = baseline_commit_sha,
+                             note "initialised by sdd init"}
+      freshness_token      = sha256(stdout_bytes_of(`git ls-tree HEAD -- <scope>`)),
+                             the INV-003 mechanism shared with `sdd token`
+      baseline_commit_sha  = `git rev-parse HEAD`
+      mechanism            = "git_tree_hash_v1"
+      unmodeled            = []
+      debt_budget          = { current: 0, baseline_value: 0 }
+  - when HEAD is unborn (repo with no commits) freshness_token is 64 zero
+    characters and baseline_commit_sha is 40 zero characters; the run still
+    exits 0
+  - the token is computed from HEAD regardless of working-tree cleanliness;
+    init never refuses on a dirty scope
+  - invokes only rev-parse and ls-tree (EXT-001 / POL-002); never `git add`
+    or `git commit`; writes no path other than the two above (POL-005);
+    does not install agent rules (that is `sdd install`)
+  - exits 0; --format=json => CTR-034 envelope; --format=human prints the
+    same facts one per line (config_path, spec_path, partition, baseline_id)
+negative_cases:
+  - .sdd/config.json or <spec-file> already exists => see BEH-082 (exit 1)
+  - --partition absent or outside the grammar, unknown flag => see BEH-083 (exit 2)
+  - cwd outside a git working tree, git not on PATH => see BEH-084 (exit 3)
+out_of_scope:
+  - approving the baseline (BL-001 stays proposed until `sdd approve` + `sdd finalize`)
+  - staging or committing the written files
+  - installing agent rules (`sdd install`)
+applicability:
+  invariant_to_all_axes: true
+data_scope: all_data
+policy_refs:
+  - sdd-cli:POL-001
+  - sdd-cli:POL-002
+  - sdd-cli:POL-005
+test_obligation:
+  predicate: |
+    In a temp git repo with one commit and no .sdd directory,
+    `sdd init --partition demo --format=json` exits 0 with the CTR-034
+    envelope; the written .sdd/config.json parses via CTR-003 with baseline_id
+    demo:BL-001 and the default scope [src, tests, package.json]; the written
+    spec holds a Partition record `demo` and a BrownfieldBaseline `demo:BL-001`
+    at status proposed whose freshness_token equals the token `sdd token`
+    reports for that repo and whose baseline_commit_sha equals HEAD;
+    `sdd lint --format=json` in that repo then exits 0.
+    `--discovery-scope a --discovery-scope b` yields exactly [a, b] in both
+    files. In a repo with no commits both fields are the zero placeholders and
+    the exit is still 0. No path other than the two declared files appears or
+    changes.
+  test_template: integration
+  boundary_classes:
+    - repo with one commit, all defaults
+    - --spec-file in a nested directory that does not exist yet
+    - two --discovery-scope values
+    - unborn HEAD (no commits)
+    - dirty working tree on the scope
+    - json and human format
+  failure_scenarios:
+    - the emitted spec fails `sdd lint`
+    - freshness_token differs from `sdd token` for the same HEAD and scope
+    - init stages or commits files
+    - a path outside the two declared files changes
+---
+```
+
+```yaml
+---
+id: sdd-cli:BEH-082
+type: Behavior
+lifecycle:
+  status: approved
+  approval_record:
+    owner_role: tech-lead
+    approver_identity: cyberash
+    timestamp: 2026-09-24T08:31:02.501Z
+    change_request: https://st.yandex-team.ru/ARTELPIPELINE-70
+    scope: first-time-approval
+partition_id: sdd-cli
+title: sdd init — refuses when the repo is already initialised
+given: |
+  - cwd is inside a git working tree
+  - <repo_root>/.sdd/config.json exists (any content), OR the target
+    <spec-file> (default spec/spec.md, or the --spec-file value) exists
+when: user runs `sdd init --partition <name>` (with optional flags)
+then: |
+  - exits 1; reason `already-initialised`; the message names the existing
+    path (in the `path` field of the shared failure envelope with
+    --format=json, on stderr otherwise)
+  - both existence checks run before the first write, so no byte of any
+    file under <repo_root> changes
+out_of_scope:
+  - merging a new partition into an existing config (edit .sdd/config.json by hand)
+applicability:
+  invariant_to_all_axes: true
+data_scope: all_data
+policy_refs:
+  - sdd-cli:POL-001
+  - sdd-cli:POL-005
+test_obligation:
+  predicate: |
+    After one successful `sdd init --partition demo`, a second init (same or
+    different --partition) exits 1 with reason already-initialised, and
+    .sdd/config.json and spec/spec.md are byte-identical to before. With only
+    spec/spec.md present (no .sdd directory) init exits 1 with the same reason
+    and creates no .sdd/config.json.
+  test_template: integration
+  boundary_classes:
+    - second init, same partition
+    - second init, different partition
+    - spec file present, config absent
+  failure_scenarios:
+    - an existing config is overwritten
+    - an existing spec file is re-scaffolded
+---
+```
+
+```yaml
+---
+id: sdd-cli:BEH-083
+type: Behavior
+lifecycle:
+  status: approved
+  approval_record:
+    owner_role: tech-lead
+    approver_identity: cyberash
+    timestamp: 2026-09-24T08:31:02.561Z
+    change_request: https://st.yandex-team.ru/ARTELPIPELINE-70
+    scope: first-time-approval
+partition_id: sdd-cli
+title: sdd init — invalid partition name or invocation exits 2
+given: |
+  one of:
+    - --partition is absent
+    - the --partition value does not match
+      ^[a-z][a-z0-9-]*(:[a-z][a-z0-9-]*)*$ (CST-007 / CTR-015)
+    - an unknown flag, a flag without its value, or --format other than
+      json|human
+when: the CLI parses `sdd init` argv
+then: |
+  - exits 2
+  - a grammar violation reports reason `invalid-partition-name` (shared
+    failure envelope with --format=json, stderr otherwise); every other
+    argv error prints the `sdd init` usage line on stderr
+  - no byte under <repo_root> changes
+out_of_scope: []
+applicability:
+  invariant_to_all_axes: true
+data_scope: not_applicable
+applicability_reason: argv and grammar checks run before any fs or git access
+policy_refs:
+  - sdd-cli:POL-001
+  - sdd-cli:POL-005
+test_obligation:
+  predicate: |
+    `sdd init` (no --partition), `sdd init --partition Demo`,
+    `sdd init --partition demo_x`, `sdd init --partition demo --nope`, and
+    `sdd init --partition demo --format=yaml` each exit 2; the two grammar
+    violations report reason invalid-partition-name; none writes
+    .sdd/config.json or the spec file.
+  test_template: integration
+  boundary_classes:
+    - missing --partition
+    - uppercase in partition name
+    - underscore in partition name
+    - multi-segment name (accepted, exit 0)
+    - unknown flag
+    - invalid format value
+  failure_scenarios:
+    - an invalid name lands in baseline_id and is rejected later by CTR-003
+    - an unknown flag is silently ignored
+---
+```
+
+```yaml
+---
+id: sdd-cli:BEH-084
+type: Behavior
+lifecycle:
+  status: approved
+  approval_record:
+    owner_role: tech-lead
+    approver_identity: cyberash
+    timestamp: 2026-09-24T08:31:02.621Z
+    change_request: https://st.yandex-team.ru/ARTELPIPELINE-70
+    scope: first-time-approval
+partition_id: sdd-cli
+title: sdd init — outside a git working tree exits 3
+given: |
+  one of:
+    - cwd is not inside a git working tree
+    - `git` is not on PATH
+when: user runs `sdd init --partition <name>` with valid argv
+then: |
+  - exits 3; reason `not-a-git-repo` or `git-not-on-path` (CTR-002 code-3
+    reasons); the message names the missing capability and the cwd
+  - no file is written
+out_of_scope:
+  - an unborn HEAD (repo with no commits) is not an environment error for
+    init; BEH-081 writes the zero placeholders instead
+applicability:
+  invariant_to_all_axes: true
+data_scope:
+  not_applicable: environment_check_runs_before_any_write
+  reason: the env error short-circuits before the scaffold is assembled
+policy_refs:
+  - sdd-cli:POL-001
+  - sdd-cli:POL-002
+test_obligation:
+  predicate: |
+    In a temp directory that is not a git working tree,
+    `sdd init --partition demo --format=json` exits 3 with reason
+    not-a-git-repo and creates neither .sdd/config.json nor spec/spec.md.
+  test_template: integration
+  boundary_classes:
+    - cwd outside a repo
+  failure_scenarios:
+    - env error reported as exit 2 (config) or exit 1 (refusal)
+    - a scaffold is written into a directory that git does not track
+---
+```
+
 ---
 
 ## 7. Data contracts
@@ -6780,6 +7046,175 @@ test_obligation:
 ---
 ```
 
+```yaml
+---
+id: sdd-cli:CTR-033
+type: Contract
+lifecycle:
+  status: approved
+  approval_record:
+    owner_role: tech-lead
+    approver_identity: cyberash
+    timestamp: 2026-09-24T08:31:02.321Z
+    change_request: https://st.yandex-team.ru/ARTELPIPELINE-70
+    scope: first-time-approval
+partition_id: sdd-cli
+title: sdd init argv contract
+surface_ref: sdd-cli:SUR-001
+schema:
+  binary: sdd
+  subcommands:
+    - name: init
+      flags:
+        - name: --partition
+          value: partition name matching ^[a-z][a-z0-9-]*(:[a-z][a-z0-9-]*)*$
+          required: true
+        - name: --spec-file
+          value: repo-relative posix path
+          default: spec/spec.md
+        - name: --discovery-scope
+          value: git pathspec; repeatable, order preserved
+          default: [src, tests, package.json]
+        - name: --baseline-version
+          value: free-form version label
+          default: init-<YYYY-MM-DD>
+        - name: --test-paths
+          value: glob pattern
+          default: tests/**/*.test.ts
+        - name: --format
+          values: [json, human]
+          default: human
+preconditions:
+  - cwd is anywhere
+postconditions:
+  - process exits with a code from CTR-002
+external_identifiers:
+  - subcommand name (init)
+  - flag names (--partition, --spec-file, --discovery-scope, --baseline-version, --test-paths, --format)
+  - the documented default of every optional flag
+compatibility_rules:
+  - renaming the subcommand or a flag => major bump on SUR-001
+  - removing a flag => major bump on SUR-001
+  - adding a flag with a default => minor bump on SUR-001
+error_taxonomy:
+  - exit 2 on missing --partition, unknown flag, missing flag value,
+    --format outside json|human, or a --partition value outside the grammar
+    (reason invalid-partition-name)
+applicability:
+  invariant_to_all_axes: true
+concurrency_model:
+  actor_concurrency: single_per_process
+  read_consistency: strong
+  idempotency: none
+  time_source: wall_clock:1d
+data_scope:
+  not_applicable: argv_parsing_does_not_touch_persistent_state
+  reason: argv handling occurs before any fs or git access
+policy_refs:
+  not_applicable: argv_handling_is_not_a_security_boundary
+  reason: argv is parsed before any filesystem decision
+test_obligation:
+  predicate: |
+    The argv parser accepts `init --partition <name>` with each optional flag
+    and applies the documented default when a flag is absent, keeps repeated
+    --discovery-scope values in order, and rejects a missing --partition, an
+    unknown flag, a flag without its value, and --format=yaml with exit 2.
+  test_template: unit
+  boundary_classes:
+    - only --partition (every default applied)
+    - each optional flag given once
+    - --discovery-scope given twice
+    - missing --partition
+    - unknown flag
+    - flag without value
+    - --format=yaml
+  failure_scenarios:
+    - silent acceptance of an unknown flag
+    - a repeated --discovery-scope overwrites the earlier value
+---
+```
+
+```yaml
+---
+id: sdd-cli:CTR-034
+type: Contract
+lifecycle:
+  status: approved
+  approval_record:
+    owner_role: tech-lead
+    approver_identity: cyberash
+    timestamp: 2026-09-24T08:31:02.383Z
+    change_request: https://st.yandex-team.ru/ARTELPIPELINE-70
+    scope: first-time-approval
+partition_id: sdd-cli
+title: sdd init JSON output schema
+surface_ref: sdd-cli:SUR-001
+schema:
+  format_version: 1
+  on_success:
+    type: object
+    required: [format_version, ok, config_path, spec_path, partition, baseline_id]
+    properties:
+      format_version: { const: 1 }
+      ok:             { const: true }
+      config_path:    { const: ".sdd/config.json" }
+      spec_path:      { type: string, description: repo-relative posix path of <spec-file> }
+      partition:      { type: string, pattern: "^[a-z][a-z0-9-]*(:[a-z][a-z0-9-]*)*$" }
+      baseline_id:    { type: string, pattern: "^[a-z][a-z0-9-]*(:[a-z][a-z0-9-]*)*:BL-001$" }
+  on_failure:
+    type: object
+    required: [format_version, ok, reason, detail]
+    properties:
+      format_version: { const: 1 }
+      ok:             { const: false }
+      reason:         { enum: [already-initialised, invalid-partition-name, not-a-git-repo, git-not-on-path] }
+      path:           { type: [string, "null"] }
+      detail:         { type: string }
+preconditions:
+  - --format=json was passed
+postconditions:
+  - stdout is exactly one JSON object terminated by LF
+  - on success, config_path and spec_path name files that exist after the run
+external_identifiers:
+  - field names; values of the `reason` enum; format_version
+compatibility_rules:
+  - renaming any field        => major bump on SUR-001
+  - adding an optional field  => minor bump on SUR-001
+  - removing a field          => major bump on SUR-001
+  - bumping format_version    => major bump on SUR-001
+error_taxonomy:
+  - failures use the shared CLI failure envelope (CTR-002 exit codes);
+    already-initialised => exit 1, invalid-partition-name and argv errors
+    => exit 2, environment errors => exit 3
+applicability:
+  invariant_to_all_axes: true
+concurrency_model:
+  actor_concurrency: single_per_process
+  read_consistency: strong
+  idempotency: none
+  time_source: wall_clock:1d
+data_scope: all_data
+policy_refs:
+  - sdd-cli:POL-001
+  - sdd-cli:POL-005
+test_obligation:
+  predicate: |
+    JSON output validates against on_success for the BEH-081 happy path and
+    against on_failure with the matching reason for BEH-082 (exit 1),
+    BEH-083 grammar violation (exit 2) and BEH-084 (exit 3).
+  test_template: contract
+  boundary_classes:
+    - success
+    - already-initialised
+    - invalid-partition-name
+    - not-a-git-repo
+  failure_scenarios:
+    - missing field
+    - wrong reason value
+    - config_path or spec_path names a file that does not exist
+---
+```
+
 ---
 
 ## 8. Invariants
@@ -6851,8 +7286,10 @@ partition_id: sdd-cli
 title: spec.md and config.json are read-only
 never: |
   No CLI invocation writes to <spec_file>, <repo_root>/.sdd/config.json,
-  or any file under <repo_root>/.git/. The CLI's only outputs are
-  stdout and stderr.
+  or any file under <repo_root>/.git/, with one exception: `sdd init`
+  creates <spec_file> and <repo_root>/.sdd/config.json when both are absent
+  (BEH-081, POL-005) and never rewrites an existing one. Every other
+  invocation's only outputs are stdout and stderr.
 scope: sdd-cli (entire CLI)
 evidence: public_api
 stability: contractual
@@ -7917,8 +8354,10 @@ predicate: |
   (<project_root>/CLAUDE.md, <project_root>/AGENTS.md, <project_root>/.claude/**,
   <project_root>/.codex/**) and nothing else in the repo — never
   <config.spec_file>, <repo_root>/.sdd/config.json, or <repo_root>/.git (see
-  POL-003 / INV-016). Other invocations' allowed write sinks are stdout and
-  stderr. Allowed read sinks are <repo_root>/.sdd/config.json,
+  POL-003 / INV-016). `sdd init` MAY create <repo_root>/.sdd/config.json and
+  <repo_root>/<spec-file> when neither exists, and nothing else (POL-005 fixes
+  the exact set; BEH-081). Other invocations' allowed write sinks are stdout
+  and stderr. Allowed read sinks are <repo_root>/.sdd/config.json,
   <repo_root>/<config.spec_file>, and any path resolved by git (read-only
   invocations only — see EXT-001).
 negative_test_obligations:
@@ -8053,6 +8492,51 @@ test_obligation:
     - mechanism mismatch
   failure_scenarios:
     - a malformed adapter is loaded and used
+---
+```
+
+```yaml
+---
+id: sdd-cli:POL-005
+type: Policy
+lifecycle:
+  status: approved
+  approval_record:
+    owner_role: tech-lead
+    approver_identity: cyberash
+    timestamp: 2026-09-24T08:31:02.259Z
+    change_request: https://st.yandex-team.ru/ARTELPIPELINE-70
+    scope: first-time-approval
+partition_id: sdd-cli
+title: init write boundary
+policy_kind: io_scope
+applicability:
+  applies_to: every Behavior in §6 for `sdd init` (BEH-081..084) and CTR-033 / CTR-034
+predicate: |
+  `sdd init` MUST open for write exactly two paths, both under <repo_root>
+  (the git working-tree root of cwd): <repo_root>/.sdd/config.json and
+  <repo_root>/<spec-file> (the --spec-file value, default spec/spec.md),
+  creating parent directories of <spec-file> as needed. Both existence checks
+  of BEH-082 MUST run before the first write; when either path exists the
+  command MUST exit 1 with reason already-initialised and open no file for
+  write. It MUST NOT write under <repo_root>/.git, MUST NOT write the
+  agent-config set owned by `sdd install` (POL-003), and MUST invoke only the
+  read-only git subcommands of EXT-001 (rev-parse, ls-tree) — never add,
+  commit, or any other state-mutating subcommand (POL-002).
+negative_test_obligations:
+  - run `sdd init --partition demo` in a temp repo; snapshot the working tree
+    before and after (relative path + content hash of every file outside
+    .git, plus the .git object and ref counts); assert the only differences
+    are the two added files
+  - run `sdd init` with .sdd/config.json present; assert the snapshot is
+    unchanged
+test_obligation:
+  predicate: same as negative_test_obligations
+  test_template: integration
+  boundary_classes: [fresh repo, already-initialised repo]
+  failure_scenarios:
+    - a write outside the two declared paths
+    - a git object or ref appears (init staged or committed)
 ---
 ```
 
@@ -9160,6 +9644,88 @@ tests_new_behavior:
 caveats:
   - a downstream spec previously red on a superseded Delta turns green; that
     was a false positive, so no consumer loses a real signal
+---
+```
+
+```yaml
+---
+id: sdd-cli:DLT-012
+type: Delta
+lifecycle:
+  status: approved
+  approval_record:
+    owner_role: tech-lead
+    approver_identity: cyberash
+    timestamp: 2026-09-24T08:31:02.682Z
+    change_request: https://st.yandex-team.ru/ARTELPIPELINE-70
+    scope: first-time-approval
+partition_id: sdd-cli
+title: "v2.1.0 → next — add `sdd init` (project scaffold); SUR-001 0.3.0 → 0.4.0"
+target_ids:
+  - sdd-cli:SUR-001    # minor bump; members += CTR-033, CTR-034 via surface_impact
+  - sdd-cli:CTR-033    # new — init argv contract
+  - sdd-cli:CTR-034    # new — init JSON envelope
+  - sdd-cli:BEH-081    # new — happy path
+  - sdd-cli:BEH-082    # new — already-initialised (exit 1)
+  - sdd-cli:BEH-083    # new — invalid partition name / argv (exit 2)
+  - sdd-cli:BEH-084    # new — outside a git repo (exit 3)
+  - sdd-cli:POL-005    # new — init write boundary
+  - sdd-cli:POL-001    # carve-out: `sdd init` writes .sdd/config.json + <spec-file>
+  - sdd-cli:INV-002    # carve-out: the two files do not exist before init creates them
+kind: replace
+compatibility_action: ignore
+baseline_version: sdd-cli:BL-001@v2.1.0
+surface_impact:
+  - id: sdd-cli:SUR-001
+    intended_version: "0.4.0"
+description: |
+  Adds one CLI subcommand, `sdd init --partition <name>`, that turns a git
+  repository into an SDD project in one step: it writes .sdd/config.json
+  (CTR-003 + CTR-015 shape, mirroring this repo's own config) and the spec
+  file with the 19 §-sections of SDD §2, a Partition record and a proposed
+  BrownfieldBaseline whose freshness_token and baseline_commit_sha are
+  computed by the same git_tree_hash_v1 code path as `sdd token`
+  (INV-001 / INV-003). The scaffold passes `sdd lint` as written; the
+  baseline stays proposed until a human runs `sdd approve` + `sdd finalize`
+  (INV-005). Existing subcommands and argv shapes are unchanged, so SUR-001
+  takes a minor bump 0.3.0 -> 0.4.0 and gains CTR-033 / CTR-034 as members,
+  materialised via surface_impact at finalize (BEH-073).
+
+  init writes inside <repo_root>, which two approved records forbid:
+    - POL-001 "filesystem read-only outside stdout/stderr" gains a second
+      carve-out next to the `sdd install --scope project` one: `sdd init`
+      MAY create <repo_root>/.sdd/config.json and <repo_root>/<spec-file>
+      when neither exists, and nothing else (POL-005 fixes the exact set).
+    - INV-002 "spec.md and config.json are read-only" gains the clause that
+      `sdd init` creates the two files when they are absent and never
+      rewrites an existing one; every other invocation keeps the guarantee.
+  Both are predicate changes on approved records. Following the DLT-004 /
+  DLT-007..DLT-011 precedent, the edits are applied by a one-off manual spec
+  edit sanctioned by the partition owner, because the CLI offers no in-place
+  edit path for approved records.
+
+  compatibility_action=ignore: a consumer of SUR-001 sees one new
+  subcommand; no existing argv shape, exit code, or envelope changes.
+
+  Out of scope: git add/commit of the written files, installing agent rules
+  (`sdd install`), merging a partition into an existing config.
+tests_old_behavior:
+  - every existing token/check/refresh/lint/ready/record/install test stays
+    green (no existing subcommand changes)
+  - tests/integration/fs-readonly.test.ts keeps asserting that
+    token/check/refresh/lint/ready/record list/get do not write
+    spec_file, .sdd/config.json, or .git
+tests_new_behavior:
+  - to:sdd-cli:BEH-081
+  - to:sdd-cli:BEH-082
+  - to:sdd-cli:BEH-083
+  - to:sdd-cli:BEH-084
+  - to:sdd-cli:CTR-033
+  - to:sdd-cli:CTR-034
+  - to:sdd-cli:POL-005
+caveats:
+  - "POL-001 (security-owner) and INV-002 (tech-lead, stability contractual) are approved; their carve-outs are the human owner's gate (SDD §7.5). A contractual predicate change formally cascades to every Surface whose members reference them (SUR-002 via CTR-003, SUR-015, SUR-016); the bump chosen here is minor on SUR-001 only, as DLT-004 did for SUR-016, and the owner decides at approval whether a wider cascade applies. The agent drafts this Delta, POL-005, CTR-033/034 and BEH-081..084 as proposed and stops."
+  - "BL-001's freshness_token goes stale once src and tests change; a `sdd refresh` plus token re-record is required before implementation-valid (mirrors DLT-004)."
 ---
 ```
 

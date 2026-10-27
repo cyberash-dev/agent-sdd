@@ -4,6 +4,7 @@ import {
 	parseInstallArgv,
 	parseRecordArgv,
 } from "./cliParseApprove.js";
+import { parseInitArgv } from "./cliParseInit.js";
 import {
 	isFormat,
 	type DoctorArgs,
@@ -57,6 +58,9 @@ export function parseArgv(argv: readonly string[]): ParsedArgv {
 	}
 	if (subcommand === "install") {
 		return parseInstallArgv(rest);
+	}
+	if (subcommand === "init") {
+		return parseInitArgv(rest);
 	}
 	const defaultFormat = subcommand === "refresh" ? "yaml" : "human";
 	let format: OutputFormat = defaultFormat;
@@ -268,6 +272,7 @@ function isSubcommand(value: string | undefined): value is Subcommand {
 		value === "doctor" ||
 		value === "report" ||
 		value === "record" ||
-		value === "install"
+		value === "install" ||
+		value === "init"
 	);
 }

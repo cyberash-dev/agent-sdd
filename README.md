@@ -101,7 +101,8 @@ What lands where, the hooks, and `--scope project` are documented in
 
 ### 4. Configure the repo
 
-Drop a single file at `<repo>/.sdd/config.json`:
+Run `npx sdd init --partition my-partition` to scaffold the config and the spec
+in one step, or drop a single file at `<repo>/.sdd/config.json` by hand:
 
 ```json
 {
@@ -144,6 +145,7 @@ contract becomes enforceable in practice.
 
 | Command       | Purpose                                                                       |
 |---------------|-------------------------------------------------------------------------------|
+| `sdd init`    | Scaffold `.sdd/config.json` and a lint-clean spec with a proposed baseline.   |
 | `sdd token`   | Compute the current scope fingerprint at `HEAD`.                              |
 | `sdd check`   | Compare that fingerprint against the value recorded in the spec.             |
 | `sdd refresh` | Emit `Delta` / `Open-Q` stubs for every path that drifted since the baseline.|

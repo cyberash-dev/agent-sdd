@@ -9,7 +9,9 @@ export type FailureReason =
 	| "baseline-block-duplicate"
 	| "git-not-on-path"
 	| "not-a-git-repo"
-	| "head-unborn";
+	| "head-unborn"
+	| "already-initialised"
+	| "invalid-partition-name";
 
 export class CliFailure extends Error {
 	readonly exitCode: ExitCode;

@@ -10,6 +10,19 @@ landed.
 
 ## [Unreleased]
 
+### Added
+
+- **New subcommand `sdd init --partition <name>`.** Turns a git repository into
+  an SDD project in one step: writes `.sdd/config.json` (`CTR-003` + `CTR-015`
+  shape) and the spec file with the 19 §-sections, a `Partition` record and a
+  `proposed` `BrownfieldBaseline` whose `freshness_token` / `baseline_commit_sha`
+  come from the same `git_tree_hash_v1` code path as `sdd token` (40/64 zero
+  placeholders when HEAD is unborn). Refuses with `already-initialised` (exit 1)
+  when either file exists, `invalid-partition-name` (exit 2) outside the
+  partition grammar, exit 3 outside a git working tree. Never stages, commits,
+  or installs agent rules. Spec: `BEH-081..084`, `CTR-033`, `CTR-034`,
+  `POL-005`, `DLT-012`; `SUR-001` takes a minor bump to `0.4.0`.
+
 ## [2.1.1] — 2026-10-22
 
 ### Changed

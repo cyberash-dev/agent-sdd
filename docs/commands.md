@@ -45,6 +45,31 @@ cd ../consumer && npm install --save-dev /path/to/agent-sdd-1.4.0.tgz
 
 ## The freshness/spec loop
 
+### `sdd init`
+
+Turn a git repository into an SDD project: write `.sdd/config.json` and the
+spec file (19 §-sections, a `Partition` record, a `proposed`
+`BrownfieldBaseline` whose token and commit sha match `sdd token` at `HEAD`).
+Never stages, commits, or installs agent rules; refuses to overwrite.
+
+```sh
+sdd init --partition my-partition                      # spec/spec.md, scope src tests package.json
+sdd init --partition my-partition --spec-file docs/spec.md \
+         --discovery-scope lib --discovery-scope cmd     # repeatable, order kept
+sdd init --partition my-partition --format=json
+```
+
+Flags: `--spec-file` (default `spec/spec.md`), `--discovery-scope` (repeatable;
+default `src`, `tests`, `package.json`), `--baseline-version` (default
+`init-<YYYY-MM-DD>`), `--test-paths` (default `tests/**/*.test.ts`).
+
+JSON envelope: `{format_version, ok, config_path, spec_path, partition, baseline_id}`.
+Exit 1 `already-initialised` when either file exists; exit 2
+`invalid-partition-name` outside `^[a-z][a-z0-9-]*(:[a-z][a-z0-9-]*)*$`;
+exit 3 outside a git working tree. A repo with no commits gets 40/64 zero
+placeholders. Next steps: `sdd lint`, then `sdd approve --id <partition>:BL-001 …`
++ `sdd finalize`.
+
 ### `sdd token`
 
 Compute and print the current scope fingerprint at `HEAD`.

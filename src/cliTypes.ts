@@ -1,3 +1,4 @@
+import type { InitRequest } from "./features/init/domain/InitRequest.js";
 import type {
 	InstallScope,
 	InstallTarget,
@@ -16,7 +17,8 @@ export type Subcommand =
 	| "doctor"
 	| "report"
 	| "record"
-	| "install";
+	| "install"
+	| "init";
 
 export interface ParsedArgv {
 	mode: "command" | "help" | "version" | "error";
@@ -35,6 +37,7 @@ export interface CommandArgs {
 	report?: ReportArgs;
 	record?: RecordArgs;
 	install?: InstallArgs;
+	init?: InitRequest;
 }
 
 export interface InstallArgs {
@@ -95,6 +98,8 @@ export function isFormat(value: string): value is OutputFormat {
 export const TOP_LEVEL_HELP = `sdd
 
 Usage:
+  sdd init     --partition <name> [--spec-file <p>] [--discovery-scope <p>]...
+               [--baseline-version <v>] [--test-paths <glob>] [--format=json|human]
   sdd token    [--format=json|human]
   sdd check    [--format=json|human]
   sdd refresh  [--format=json|human|yaml]
@@ -135,4 +140,5 @@ export const COMMAND_HELP: Record<Subcommand, string> = {
 		"Usage: sdd record list [--partition <name>] | get <id> | set <id> (--from-file <p>|--content <s>) | add --after <id> (--from-file <p>|--content <s>) [--format=json|human]",
 	install:
 		"Usage: sdd install <all|claude|codex> [--scope user|project] [--dry-run] [--format=json|human]",
+	init: "Usage: sdd init --partition <name> [--spec-file <p>] [--discovery-scope <p>]... [--baseline-version <v>] [--test-paths <glob>] [--format=json|human]",
 };
