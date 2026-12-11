@@ -1,5 +1,5 @@
-import type { Footprint } from "./Footprint.js";
-import { footprintEntriesForPath } from "./Footprint.js";
+import type { Footprint } from "../../../shared/domain/Footprint.js";
+import { footprintEntriesForPath } from "../../../shared/domain/Footprint.js";
 
 export type Stub = DeltaStub | OpenQStub;
 

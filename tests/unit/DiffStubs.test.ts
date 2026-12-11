@@ -4,7 +4,7 @@ import {
 	stubs,
 	yamlStubStream,
 } from "../../src/features/refresh/domain/DiffStubs.js";
-import type { Footprint } from "../../src/features/refresh/domain/Footprint.js";
+import type { Footprint } from "../../src/shared/domain/Footprint.js";
 
 test("diff paths become Delta or Open-Q stubs by footprint membership", () => {
 	// @covers sdd-cli:BEH-006

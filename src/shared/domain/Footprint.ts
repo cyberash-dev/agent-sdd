@@ -1,5 +1,5 @@
-import type { SpecBlock } from "../../../shared/domain/SpecBlocks.js";
-import { blocksByNeutralPrefix } from "../../../shared/domain/SpecBlocks.js";
+import type { SpecBlock } from "./SpecBlocks.js";
+import { blocksByNeutralPrefix } from "./SpecBlocks.js";
 
 export interface FootprintEntry {
 	impId: string;

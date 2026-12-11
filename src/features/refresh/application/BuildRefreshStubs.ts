@@ -10,7 +10,10 @@ import {
 	yamlStubStream,
 	type Stub,
 } from "../domain/DiffStubs.js";
-import { footprint, impsMissingBinding } from "../domain/Footprint.js";
+import {
+	footprint,
+	impsMissingBinding,
+} from "../../../shared/domain/Footprint.js";
 import type { RefreshClockPort } from "../ports/outbound/RefreshClockPort.js";
 import type { RefreshConfigPort } from "../ports/outbound/RefreshConfigPort.js";
 import type { RefreshGitPort } from "../ports/outbound/RefreshGitPort.js";

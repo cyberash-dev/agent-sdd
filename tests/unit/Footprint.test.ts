@@ -6,7 +6,7 @@ import {
 	footprint,
 	footprintEntriesForPath,
 	impsMissingBinding,
-} from "../../src/features/refresh/domain/Footprint.js";
+} from "../../src/shared/domain/Footprint.js";
 import { specBlocks } from "../../src/shared/domain/SpecBlocks.js";
 
 test("binding tree walk collects string leaves", async () => {
