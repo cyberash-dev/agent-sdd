@@ -4,6 +4,8 @@ import { upsertManagedBlock } from "./ManagedBlock.js";
 import { mergeHooks, type DesiredHook } from "./SettingsMerge.js";
 import type { ManifestArtifact, RuleManifest } from "./RuleManifest.js";
 
+export const CODEX_HOOKS_REL = ".codex/hooks.json";
+
 export interface PlannedWrite {
 	absPath: string;
 	content: string;
@@ -14,6 +16,7 @@ export interface ExistingTargetFiles {
 	claudeMd: string | null;
 	settingsJson: string | null;
 	agentsMd: string | null;
+	codexHooksJson: string | null;
 }
 
 export interface InstallPlanResult {
@@ -27,6 +30,7 @@ export interface InstallLayout {
 	claudeImportPrefix: string;
 	codexRulePrefix: string;
 	hookCommand(home: string, source: string): string;
+	codexHookCommand(home: string, source: string): string;
 }
 
 export function installLayout(scope: InstallScope): InstallLayout {
@@ -38,6 +42,8 @@ export function installLayout(scope: InstallScope): InstallLayout {
 			codexRulePrefix: ".codex/sdd/",
 			hookCommand: (_home, source) =>
 				`$CLAUDE_PROJECT_DIR/.claude/sdd/${source}`,
+			codexHookCommand: (_home, source) =>
+				`"$(git rev-parse --show-toplevel)/.codex/sdd/${source}"`,
 		};
 	}
 	return {
@@ -46,6 +52,7 @@ export function installLayout(scope: InstallScope): InstallLayout {
 		claudeImportPrefix: "@sdd/",
 		codexRulePrefix: "~/.codex/sdd/",
 		hookCommand: (home, source) => homePath(home, `.claude/sdd/${source}`),
+		codexHookCommand: (home, source) => homePath(home, `.codex/sdd/${source}`),
 	};
 }
 
@@ -147,13 +154,14 @@ function planCodex(
 	const writes: PlannedWrite[] = [];
 	const actions: InstallAction[] = [];
 	const contextSources: string[] = [];
+	const desiredHooks: DesiredHook[] = [];
 
 	for (const artifact of artifactsFor(manifest, "codex")) {
 		const relPath = `.codex/sdd/${artifact.source}`;
 		writes.push({
 			absPath: homePath(home, relPath),
 			content: content(sources, artifact.source),
-			executable: false,
+			executable: artifact.kind === "hook",
 		});
 		actions.push({
 			target: "codex",
@@ -165,6 +173,27 @@ function planCodex(
 		if (artifact.kind === "context") {
 			contextSources.push(artifact.source);
 		}
+		if (artifact.kind === "hook" && artifact.event !== undefined) {
+			desiredHooks.push({
+				matcher: artifact.event,
+				command: layout.codexHookCommand(home, artifact.source),
+			});
+			actions.push({
+				target: "codex",
+				kind: "hook",
+				op: "merge_hook",
+				path: CODEX_HOOKS_REL,
+				note: artifact.event,
+			});
+		}
+	}
+
+	if (desiredHooks.length > 0) {
+		writes.push({
+			absPath: homePath(home, CODEX_HOOKS_REL),
+			content: mergeHooks(existing.codexHooksJson, desiredHooks),
+			executable: false,
+		});
 	}
 
 	for (const artifact of manifest.artifacts) {
@@ -174,7 +203,7 @@ function planCodex(
 				kind: "hook",
 				op: "skip",
 				path: artifact.source,
-				note: "codex has no PreToolUse host",
+				note: "not targeted at codex",
 			});
 		}
 	}

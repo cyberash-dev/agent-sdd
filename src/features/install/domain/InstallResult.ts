@@ -20,7 +20,8 @@ export interface InstallAction {
 export type InstallFailureReason =
 	| "manifest-missing"
 	| "manifest-invalid"
-	| "artifact-missing";
+	| "artifact-missing"
+	| "hooks-config-invalid";
 
 export type InstallOutcome =
 	| {

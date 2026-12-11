@@ -71,5 +71,13 @@ function toHuman(outcome: InstallOutcome): CommandResult {
 		const note = a.note ? `  (${a.note})` : "";
 		return `  ${a.op.padEnd(11)} ${a.target.padEnd(6)} ${a.path}${note}`;
 	});
-	return ok([header, ...lines].join("\n"));
+	const hasCodexHook = outcome.actions.some(
+		(a) => a.target === "codex" && a.op === "merge_hook",
+	);
+	const trustNote = hasCodexHook
+		? [
+				"Codex runs a new or changed hook only after you trust it: open /hooks in Codex.",
+			]
+		: [];
+	return ok([header, ...lines, ...trustNote].join("\n"));
 }

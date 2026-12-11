@@ -3,6 +3,14 @@ export interface DesiredHook {
 	command: string;
 }
 
+/** The destination hooks file exists and cannot be merged into. */
+export class HooksConfigError extends Error {
+	constructor(message: string) {
+		super(message);
+		this.name = "HooksConfigError";
+	}
+}
+
 interface HookCommand {
 	type: string;
 	command: string;
@@ -48,19 +56,40 @@ function parseSettings(text: string | null): Record<string, unknown> {
 	if (text === null || text.trim().length === 0) {
 		return {};
 	}
-	const parsed: unknown = JSON.parse(text);
+	let parsed: unknown;
+	try {
+		parsed = JSON.parse(text);
+	} catch (error) {
+		throw new HooksConfigError(
+			`hooks file is not valid JSON: ${error instanceof Error ? error.message : String(error)}`,
+		);
+	}
 	if (!isRecord(parsed)) {
-		throw new Error("settings.json must contain a JSON object");
+		throw new HooksConfigError("hooks file must contain a JSON object");
 	}
 	return parsed;
 }
 
 function asObject(value: unknown): Record<string, unknown> {
-	return isRecord(value) ? value : {};
+	if (value === undefined) {
+		return {};
+	}
+	if (!isRecord(value)) {
+		throw new HooksConfigError("hooks file: `hooks` must be a JSON object");
+	}
+	return value;
 }
 
 function asHookEntries(value: unknown): HookEntry[] {
-	return isHookEntryArray(value) ? value : [];
+	if (value === undefined) {
+		return [];
+	}
+	if (!isHookEntryArray(value)) {
+		throw new HooksConfigError(
+			"hooks file: `hooks.PreToolUse` must be a JSON array",
+		);
+	}
+	return value;
 }
 
 function isHookEntryArray(value: unknown): value is HookEntry[] {

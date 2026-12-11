@@ -1,5 +1,6 @@
 import {
 	buildPlan,
+	CODEX_HOOKS_REL,
 	homePath,
 	installLayout,
 	type ExistingTargetFiles,
@@ -8,10 +9,12 @@ import {
 import type { InstallAction, InstallOutcome } from "../domain/InstallResult.js";
 import {
 	agentsFor,
+	type AgentTarget,
 	type InstallScope,
 	type InstallTarget,
 } from "../domain/InstallTarget.js";
 import { ManifestError, parseManifest } from "../domain/RuleManifest.js";
+import { HooksConfigError } from "../domain/SettingsMerge.js";
 import type { InstallSource } from "../ports/outbound/InstallSource.js";
 import type { InstallTargetFs } from "../ports/outbound/InstallTargetFs.js";
 
@@ -74,29 +77,27 @@ export async function installRules(
 		sources.set(artifact.source, content);
 	}
 
-	const layout = installLayout(scope);
 	const home =
 		scope === "project" ? ports.fs.projectRoot() : ports.fs.homeRoot();
 	const writes: PlannedWrite[] = [];
 	const actions: InstallAction[] = [];
-	for (const agent of agents) {
-		const existing: ExistingTargetFiles = {
-			claudeMd:
-				agent === "claude"
-					? await ports.fs.readText(homePath(home, layout.claudeMemoryRel))
-					: null,
-			settingsJson:
-				agent === "claude"
-					? await ports.fs.readText(homePath(home, ".claude/settings.json"))
-					: null,
-			agentsMd:
-				agent === "codex"
-					? await ports.fs.readText(homePath(home, layout.codexMemoryRel))
-					: null,
-		};
-		const plan = buildPlan(manifest, agent, sources, existing, home, scope);
-		writes.push(...plan.writes);
-		actions.push(...plan.actions);
+	try {
+		for (const agent of agents) {
+			const existing = await existingTargetFiles(agent, home, scope, ports.fs);
+			const plan = buildPlan(manifest, agent, sources, existing, home, scope);
+			writes.push(...plan.writes);
+			actions.push(...plan.actions);
+		}
+	} catch (error) {
+		if (error instanceof HooksConfigError) {
+			return {
+				ok: false,
+				exitCode: 1,
+				reason: "hooks-config-invalid",
+				message: error.message,
+			};
+		}
+		throw error;
 	}
 
 	if (!dryRun) {
@@ -106,4 +107,29 @@ export async function installRules(
 	}
 
 	return { ok: true, dryRun, scope, targets: [...agents], actions };
+}
+
+async function existingTargetFiles(
+	agent: AgentTarget,
+	home: string,
+	scope: InstallScope,
+	fs: InstallTargetFs,
+): Promise<ExistingTargetFiles> {
+	const layout = installLayout(scope);
+	const read = (relPath: string): Promise<string | null> =>
+		fs.readText(homePath(home, relPath));
+	if (agent === "claude") {
+		return {
+			claudeMd: await read(layout.claudeMemoryRel),
+			settingsJson: await read(".claude/settings.json"),
+			agentsMd: null,
+			codexHooksJson: null,
+		};
+	}
+	return {
+		claudeMd: null,
+		settingsJson: null,
+		agentsMd: await read(layout.codexMemoryRel),
+		codexHooksJson: await read(CODEX_HOOKS_REL),
+	};
 }

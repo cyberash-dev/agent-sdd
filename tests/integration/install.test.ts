@@ -75,7 +75,7 @@ test("sdd install claude preserves a pre-existing user hook in settings.json", a
 	assert.ok(settings.hooks.PreToolUse.some((e) => e.matcher === "Bash"));
 });
 
-test("sdd install codex copies rules under .codex/sdd, writes AGENTS.md, and installs no hooks", async () => {
+test("sdd install codex copies rules under .codex/sdd, writes AGENTS.md, and writes no settings.json", async () => {
 	// @covers sdd-cli:BEH-066
 	const home = await tmpHome();
 
@@ -89,11 +89,6 @@ test("sdd install codex copies rules under .codex/sdd, writes AGENTS.md, and ins
 	assert.ok(await exists(join(home, ".codex/sdd/spec-driven-development.md")));
 	assert.ok(await exists(join(home, ".codex/AGENTS.md")));
 	assert.equal(await exists(join(home, ".codex/settings.json")), false);
-
-	const body = JSON.parse(result.stdout) as {
-		actions: { kind: string; op: string }[];
-	};
-	assert.ok(body.actions.some((a) => a.kind === "hook" && a.op === "skip"));
 });
 
 test("sdd install all installs both targets", async () => {

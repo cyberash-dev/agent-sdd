@@ -1,5 +1,5 @@
 #!/bin/bash
-# PreToolUse guard. Matcher: Read|Bash|Grep|Glob.
+# PreToolUse guard. Matcher: Read|Bash|Grep|Glob (Codex: Bash covers its shell tools).
 # Stdin: JSON with tool_name, tool_input, cwd.
 # Purpose: in an SDD project (a tree carrying .sdd/config.json), DENY any
 # attempt to read spec/*.md directly. The spec is navigated via
@@ -46,20 +46,35 @@ case "$tool" in
     gg=$(printf '%s' "$input" | jq -r '.tool_input.glob // empty')
     if printf '%s' "$gp" | grep -Eq '(^|/)spec($|/)' || is_spec_md "$gg"; then deny=1; fi
     ;;
-  Bash)
-    cmd=$(printf '%s' "$input" | jq -r '.tool_input.command // empty')
+  apply_patch) exit 0 ;;
+  *)
+    # Any other tool that carries a command is a shell call: Claude Code's
+    # Bash, and Codex, which reads files only through its shell tools. The
+    # command is a string or an argv array.
+    cmd=$(printf '%s' "$input" | jq -r '.tool_input.command
+      | if type == "array" then join(" ") elif type == "string" then . else empty end')
+    [ -n "$cmd" ] || exit 0
+    cmd=$(printf '%s' "$cmd" | sed -E 's/^[[:space:]]+//')
+    # Look through one leading `sh|bash|zsh -c|-lc` wrapper.
+    wrapper='^([^[:space:]]*/)?(sh|bash|zsh)[[:space:]]+-l?c[[:space:]]+'
+    if printf '%s' "$cmd" | grep -Eq "$wrapper"; then
+      cmd=$(printf '%s' "$cmd" | sed -E "s#$wrapper##")
+      case "$cmd" in
+        \'*\') cmd=${cmd#\'}; cmd=${cmd%\'} ;;
+        \"*\") cmd=${cmd#\"}; cmd=${cmd%\"} ;;
+      esac
+    fi
     # Only treat the command as a spec *read* when the program being invoked
     # (the FIRST token) is a content reader/pager/search tool AND a spec/*.md
     # path is referenced. This deliberately never blocks git, sdd, npm, etc.,
     # so `git add ./spec/*.md`, `git diff spec/spec.md` and friends pass.
-    prog=$(printf '%s' "$cmd" | sed -E 's/^[[:space:]]+//' | awk '{print $1}')
+    prog=$(printf '%s' "$cmd" | awk '{print $1; exit}')
     case "$prog" in
       cat|bat|less|more|head|tail|nl|sed|awk|grep|egrep|fgrep|rg|ag|view|vi|vim|nano|open)
         is_spec_md "$cmd" && deny=1
         ;;
     esac
     ;;
-  *) exit 0 ;;
 esac
 
 [ -n "$deny" ] || exit 0
