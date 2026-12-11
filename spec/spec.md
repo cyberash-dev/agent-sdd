@@ -111,15 +111,15 @@ discovery_scope:
   - tsconfig.json
 coverage_evidence:
   - kind: git_tree_hash_v1
-    reference: 50bad548009d2020c72b079a50c4385f4b90634f
+    reference: 0e56cd4a0c35b17ef406aeaea0ba53133bd23296
     note: |
       Token covers implementation, tests, schema, and build metadata.
       spec/spec.md and .sdd/config.json are intentionally outside this
       repo's own Discovery scope because BL-001 stores the token inside
       spec/spec.md; including that file would make the token
       self-referential.
-freshness_token: 52f12c6753d8d6e6d6ae0c9d8a0c1233c00f1c923bfcf2ecf5dd9c8335f14697
-baseline_commit_sha: 50bad548009d2020c72b079a50c4385f4b90634f
+freshness_token: 88bbbda00a2e167a0dad6d861c0a3233df1f6a5f72ac0e6196002e93272d47d0
+baseline_commit_sha: 0e56cd4a0c35b17ef406aeaea0ba53133bd23296
 mechanism: git_tree_hash_v1
 notes: |
   Brownfield baseline carries no preserved as-is behavior by itself.
