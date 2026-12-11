@@ -12,6 +12,23 @@ landed.
 
 ### Added
 
+- **New subcommand `sdd context`.** `sdd context <path>` lists the normative
+  records bound to a file or directory through the `ImplementationBinding`
+  records, read the same way `sdd refresh` builds its footprint. The answer
+  carries `binding_state`: `bound`, `unbound` (the spec has bindings, none
+  covers the path) or `no_bindings` (the spec declares none), so an empty
+  result is never read as "no requirement applies". `sdd context --dangling`
+  lists bound paths that no longer exist in the working tree and exits 1 when
+  there are any; `sdd ready`, `sdd lint` and `sdd check` do not depend on it.
+  Read-only, no record format change. Spec: `BEH-085..088`, `CTR-035`,
+  `CTR-036`, `DLT-014`; `SUR-001` takes a minor bump to `0.5.0`.
+- **`sdd report --pr-summary` section 6, `Oracle sensitivity checks`.** A
+  record may name, in the new optional `test_obligation.sensitivity_checks`
+  list, the violations its test must catch. The report prints one bullet per
+  violation with two slots to fill in: the test that failed and the diff that
+  introduced the violation. No gate reads the field; a spec without it gets a
+  placeholder section. Spec: `BEH-089`, `DLT-015`; `SUR-012` takes a minor
+  bump to `0.5.0`.
 - **New subcommand `sdd init --partition <name>`.** Turns a git repository into
   an SDD project in one step: writes `.sdd/config.json` (`CTR-003` + `CTR-015`
   shape) and the spec file with the 19 §-sections, a `Partition` record and a

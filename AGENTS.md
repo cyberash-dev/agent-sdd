@@ -123,6 +123,10 @@ node dist/cli.js record get <id>            # one record, verbatim
 node dist/cli.js record set <id> --from-file body.yaml      # draft/proposed only
 node dist/cli.js record add --after <id> --content "$BODY"  # new draft/proposed record
 
+# which records govern a file (read through the IMP-* bindings)
+node dist/cli.js context <path>             # bound · unbound · no_bindings
+node dist/cli.js context --dangling         # bound paths missing on disk; exit 1 if any
+
 # distribute the SDD methodology rules (+ Claude hooks) into the agent config
 node dist/cli.js install all --dry-run      # preview, write nothing
 node dist/cli.js install claude             # ~/.claude (@import, skill, 2 hooks)

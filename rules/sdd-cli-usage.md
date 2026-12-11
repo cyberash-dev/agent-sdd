@@ -16,7 +16,9 @@ this file is the *trigger* layer (when to run what).
 | Before release tag | `sdd ready` | 0 | Same as above; release without exit 0 violates SDD «spec is source of truth» invariant |
 | When promoting `proposed → approved` | `sdd approve --id <X> --approver <human> ...` then `sdd finalize` | 0 + 0 | If `sdd finalize` exits 1 with `proposed-references` — promote referenced IDs first or include them in the same plan |
 | On new checkout / version drift | `sdd doctor --rule-version --rules rules/enforcement_registry.md` | 0 | Investigate `version_mismatch` / `missing_diagnostic` / `stale_diagnostic`; either bump CLI or update `enforcement_registry.md` |
-| Before opening PR | `sdd report --pr-summary --against <base>` | 0 | Paste output into PR description; expand «Internal decisions» section manually (mechanical part is just a skeleton) |
+| Before opening PR | `sdd report --pr-summary --against <base>` | 0 | Paste output into PR description; expand «Internal decisions» section manually (mechanical part is just a skeleton). For every bullet under «Oracle sensitivity checks» introduce the named violation into the implementation, run the unchanged test through the public entry point, record the test that failed and the diff, then revert |
+| Before editing a source file | `sdd context <path>` | 0 | Read the listed records with `sdd record get <id>`. `unbound` means no binding covers the path, not that no requirement applies; `no_bindings` means the spec cannot answer |
+| Checking that bindings still point at code | `sdd context --dangling` | 0 | Exit 1 lists bound paths missing from the working tree; fix the `ImplementationBinding` or confirm the path is listed on purpose. Not part of `sdd ready` |
 | Locating / inspecting a record in a large spec | `sdd record list [--partition <p>]` / `sdd record get <id>` | 0 | Read-only (INV-002); use instead of opening the whole spec file |
 | Editing / adding a single draft\|proposed record | `sdd record set <id> …` / `sdd record add --after <id> …` | 0 | Then `sdd lint` MUST be 0; refuses approved/deprecated/removed records |
 

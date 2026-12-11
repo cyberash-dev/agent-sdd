@@ -155,6 +155,7 @@ contract becomes enforceable in practice.
 | `sdd plan`    | Inspect the pending approval attestations in the active plan.                |
 | `sdd ready`   | The single `implementation-valid` CI gate (superset of `lint` + `check`).    |
 | `sdd record`  | Navigate/edit the spec one record at a time (read-only `list`/`get`).        |
+| `sdd context` | List the records bound to a file or directory (`--dangling`: bound paths that no longer exist). |
 | `sdd report`  | Emit a PR-summary skeleton against a base ref.                               |
 | `sdd doctor`  | Check CLI ↔ enforcement-registry version compatibility.                      |
 | `sdd install` | Distribute the SDD methodology rules (+ Claude hooks) into your agent config.|
