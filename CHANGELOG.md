@@ -10,6 +10,8 @@ landed.
 
 ## [Unreleased]
 
+## [2.3.0] — 2026-12-11
+
 ### Added
 
 - **`sdd install codex` installs the two PreToolUse hooks.** Codex gained a
@@ -523,7 +525,8 @@ landed.
 - Shipped via `npm pack` tarball (`@cyberash/sdd-cli@0.1.0.tgz`); npm
   registry publication intentionally out of scope.
 
-[Unreleased]: https://github.com/cyberash-dev/sdd-cli/compare/v2.2.0...HEAD
+[Unreleased]: https://github.com/cyberash-dev/sdd-cli/compare/v2.3.0...HEAD
+[2.3.0]: https://github.com/cyberash-dev/sdd-cli/releases/tag/v2.3.0
 [2.2.0]: https://github.com/cyberash-dev/sdd-cli/releases/tag/v2.2.0
 [2.1.1]: https://github.com/cyberash-dev/sdd-cli/releases/tag/v2.1.1
 [2.1.0]: https://github.com/cyberash-dev/sdd-cli/releases/tag/v2.1.0
