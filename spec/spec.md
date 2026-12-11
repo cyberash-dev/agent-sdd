@@ -146,13 +146,15 @@ lifecycle:
     scope: first-time-approval
 partition_id: sdd-cli
 name: sdd-cli/cli
-version: "0.4.0"
+version: "0.5.0"
 boundary_type: cli
 members:
   - sdd-cli:CTR-001
   - sdd-cli:CTR-002
   - sdd-cli:CTR-033
   - sdd-cli:CTR-034
+  - sdd-cli:CTR-035
+  - sdd-cli:CTR-036
 consumer_compat_policy: semver_per_surface
 notes: |
   v0.3.0 — additive: new subcommand `record` (`record list`,
@@ -539,7 +541,7 @@ lifecycle:
     scope: first-time-approval
 partition_id: sdd-cli
 name: sdd-cli/report
-version: "0.4.0"
+version: "0.5.0"
 boundary_type: cli
 members:
   - sdd-cli:CTR-023
@@ -3289,16 +3291,16 @@ lifecycle:
     change_request: "approve gap-fill cohort: BEH-044 through BEH-049"
     scope: first-time-approval
 partition_id: sdd-cli
-title: sdd report --pr-summary emits a 5-section markdown block
+title: sdd report --pr-summary emits a 6-section markdown block
 given: |
   - cwd is a project with .sdd/config.json
 when: |
   user runs `sdd report --pr-summary [--against <ref>] [--format=markdown|json]`
 then: |
   - exits 0
-  - stdout contains a `## SDD PR Report` heading and five sections in order:
+  - stdout contains a `## SDD PR Report` heading and six sections in order:
     1. Closed Test obligations, 2. Internal decisions, 3. ASSUMPTIONs,
-    4. Open-Q residuals, 5. Debt budget delta
+    4. Open-Q residuals, 5. Debt budget delta, 6. Oracle sensitivity checks
   - read-only on the working tree
 applicability:
   invariant_to_all_axes: true
@@ -3308,7 +3310,7 @@ policy_refs:
   - sdd-cli:POL-001
 test_obligation:
   predicate: |
-    Against a fixture project, sdd report --pr-summary emits all five sections
+    Against a fixture project, sdd report --pr-summary emits all six sections
     in the documented order.
   test_template: integration
   boundary_classes:
@@ -3725,19 +3727,20 @@ schema:
     - "### ASSUMPTIONs"
     - "### Open-Q residuals"
     - "### Debt budget delta"
+    - "### Oracle sensitivity checks"
 preconditions: not_applicable
 postconditions:
   - markdown contains the top-level heading
   - markdown contains each section heading exactly once, in the documented order
   - empty sections render placeholder text (e.g. "_No ..._")
 external_identifiers:
-  - the five section headings (consumers grep for these)
+  - the six section headings (consumers grep for these)
   - the top-level heading
 compatibility_rules:
   - renaming a section heading => major bump on SUR-012
   - reordering sections => major bump on SUR-012
   - inserting a new section between existing ones => major bump on SUR-012
-  - appending a new section after section 5 => minor bump on SUR-012
+  - appending a new section after the last one => minor bump on SUR-012
 error_taxonomy: not_applicable
 applicability:
   invariant_to_all_axes: true
@@ -5045,6 +5048,301 @@ test_obligation:
   failure_scenarios:
     - env error reported as exit 2 (config) or exit 1 (refusal)
     - a scaffold is written into a directory that git does not track
+---
+```
+
+```yaml
+---
+id: sdd-cli:BEH-085
+type: Behavior
+lifecycle:
+  status: approved
+  approval_record:
+    owner_role: tech-lead
+    approver_identity: cyberash
+    timestamp: 2026-12-11T09:58:40.343Z
+    change_request: approve sdd context and report oracle sensitivity section (DLT-014, DLT-015)
+    scope: first-time-approval
+partition_id: sdd-cli
+title: sdd context <path> — records bound to a path
+given: |
+  - .sdd/config.json validates against CTR-003
+  - every spec file matched by lint.spec_files parses
+  - at least one binding record (id prefix footprint.binding_id_prefix)
+    lists, among the string leaves of its footprint.binding_field, a path
+    equal to <path> or a directory that is an ancestor of <path>
+when: user runs `sdd context <path>` (with optional --format=json|human)
+then: |
+  - exits 0
+  - binding_state is `bound`
+  - one row per distinct target id of the matching binding records, in the
+    order the ids first appear in the spec files, carrying the target
+    record's id, type, lifecycle.status, derived title (CTR-026 fallback
+    chain) and the ids of the binding records that bound it
+  - a target id that matches no record still yields a row, with type,
+    status and title null
+  - <path> is read relative to cwd; a leading `./` is dropped and an
+    absolute path under cwd is made relative; <path> need not exist
+  - --format=json => single JSON object per CTR-036 (path shape)
+negative_cases:
+  - .sdd/config.json missing or invalid => see BEH-009
+  - a bound path that is a sibling with a shared name prefix
+    (`src/features/record` vs `src/features/records.ts`) does not match
+out_of_scope:
+  - mutating any file (context is read-only — see INV-002)
+  - deciding whether a binding is semantically correct
+  - records bound to paths below <path> when <path> is a directory
+applicability:
+  invariant_to_all_axes: true
+data_scope: not_applicable
+applicability_reason: context operates on spec text; no persistent state
+policy_refs:
+  - sdd-cli:POL-001
+test_obligation:
+  predicate: |
+    For a fixture whose binding IMP-A binds `src/a.ts` to targets [X, Y] and
+    IMP-B binds directory `src` to targets [Y, Z], `sdd context src/a.ts`
+    exits 0 with binding_state bound and exactly the rows X, Y, Z in spec
+    order, where Y carries bound_by [IMP-A, IMP-B]; `sdd context src/b.ts`
+    yields rows Y, Z only.
+  test_template: integration
+  boundary_classes:
+    - human format
+    - json format
+    - path equal to a bound file
+    - path under a bound directory
+    - path given as `./src/a.ts` and as an absolute path under cwd
+    - path that does not exist on disk
+    - target id with no record
+    - sibling path sharing a name prefix with a bound path
+  failure_scenarios:
+    - a target bound through two bindings is listed twice
+    - a prefix-sharing sibling path is reported as bound
+    - a nonexistent path makes the command fail
+---
+```
+
+```yaml
+---
+id: sdd-cli:BEH-086
+type: Behavior
+lifecycle:
+  status: approved
+  approval_record:
+    owner_role: tech-lead
+    approver_identity: cyberash
+    timestamp: 2026-12-11T09:58:40.415Z
+    change_request: approve sdd context and report oracle sensitivity section (DLT-014, DLT-015)
+    scope: first-time-approval
+partition_id: sdd-cli
+title: sdd context <path> — tells an unbound path from a spec without bindings
+given: |
+  - .sdd/config.json validates against CTR-003
+  - every spec file matched by lint.spec_files parses
+  - no binding record binds <path> or an ancestor directory of it
+when: user runs `sdd context <path>`
+then: |
+  - exits 0
+  - records is empty
+  - binding_state is `unbound` when at least one binding record in the spec
+    files carries a path in its footprint.binding_field, and `no_bindings`
+    when none does
+  - human format prints one line naming the state: `no binding covers
+    <path>` or `the spec declares no bindings`
+out_of_scope:
+  - inferring requirements for an unbound path
+applicability:
+  invariant_to_all_axes: true
+data_scope: not_applicable
+applicability_reason: context operates on spec text; no persistent state
+policy_refs:
+  - sdd-cli:POL-001
+test_obligation:
+  predicate: |
+    Against a fixture with one binding on `src/a.ts`, `sdd context docs/x.md`
+    exits 0 with binding_state unbound and zero rows; against a fixture
+    with no binding record, and against one whose binding records carry no
+    path, the same command exits 0 with binding_state no_bindings.
+  test_template: integration
+  boundary_classes:
+    - spec with bindings, path not covered
+    - spec with no binding record
+    - spec whose binding records have an empty binding field
+    - human format
+    - json format
+  failure_scenarios:
+    - an unbound path is reported as `no_bindings`
+    - an empty result is indistinguishable between the two states
+---
+```
+
+```yaml
+---
+id: sdd-cli:BEH-087
+type: Behavior
+lifecycle:
+  status: approved
+  approval_record:
+    owner_role: tech-lead
+    approver_identity: cyberash
+    timestamp: 2026-12-11T09:58:40.484Z
+    change_request: approve sdd context and report oracle sensitivity section (DLT-014, DLT-015)
+    scope: first-time-approval
+partition_id: sdd-cli
+title: sdd context --dangling — bound paths missing from the working tree
+given: |
+  - .sdd/config.json validates against CTR-003
+  - every spec file matched by lint.spec_files parses
+when: user runs `sdd context --dangling` (with optional --format=json|human)
+then: |
+  - one entry per (binding record id, bound path) pair whose path names
+    neither a file nor a directory under cwd, in spec order
+  - exits 0 when there is no such pair, 1 otherwise
+  - --format=json => single JSON object per CTR-036 (dangling shape)
+  - `sdd ready`, `sdd lint` and `sdd check` results do not depend on it
+out_of_scope:
+  - bound paths that exist but hold unrelated code
+  - rewriting a binding record
+applicability:
+  invariant_to_all_axes: true
+data_scope: not_applicable
+applicability_reason: reads spec text and probes path existence only
+policy_refs:
+  - sdd-cli:POL-001
+test_obligation:
+  predicate: |
+    Against a fixture whose binding IMP-A binds existing `src/a.ts` and
+    missing `src/gone.ts`, `sdd context --dangling` exits 1 and lists exactly
+    (IMP-A, src/gone.ts); after creating `src/gone.ts` it exits 0 with an
+    empty list; `sdd ready` exits with the same code in both states.
+  test_template: integration
+  boundary_classes:
+    - no dangling path
+    - one dangling file path
+    - dangling directory path
+    - bound directory that exists
+    - human format
+    - json format
+  failure_scenarios:
+    - an existing directory is reported as dangling
+    - a dangling path leaves the exit code at 0
+    - a dangling path changes the `sdd ready` exit code
+---
+```
+
+```yaml
+---
+id: sdd-cli:BEH-088
+type: Behavior
+lifecycle:
+  status: approved
+  approval_record:
+    owner_role: tech-lead
+    approver_identity: cyberash
+    timestamp: 2026-12-11T09:58:40.548Z
+    change_request: approve sdd context and report oracle sensitivity section (DLT-014, DLT-015)
+    scope: first-time-approval
+partition_id: sdd-cli
+title: sdd context — invalid invocation exits 2
+given: |
+  one of:
+    - neither <path> nor --dangling is given
+    - both <path> and --dangling are given, or more than one <path>
+    - an unknown flag, or --format other than json|human
+    - <path> resolves outside cwd
+when: the CLI parses `sdd context` argv
+then: |
+  - exits 2
+  - a path outside cwd reports reason `path-outside-project` (shared
+    failure envelope with --format=json, stderr otherwise); every other
+    argv error prints the `sdd context` usage line on stderr
+out_of_scope:
+  - mutating any file (see INV-002)
+applicability:
+  invariant_to_all_axes: true
+data_scope: not_applicable
+applicability_reason: argv handling occurs before any spec file is read
+policy_refs:
+  - sdd-cli:POL-001
+test_obligation:
+  predicate: |
+    `sdd context`, `sdd context a b`, `sdd context a --dangling`,
+    `sdd context a --nope`, `sdd context a --format=yaml` and
+    `sdd context ../x` each exit 2; the last reports reason
+    path-outside-project.
+  test_template: integration
+  boundary_classes:
+    - no argument
+    - two paths
+    - path together with --dangling
+    - unknown flag
+    - invalid format value
+    - relative path escaping cwd
+    - absolute path outside cwd
+  failure_scenarios:
+    - a missing path silently behaves as --dangling
+    - a path outside cwd is matched against bindings
+---
+```
+
+```yaml
+---
+id: sdd-cli:BEH-089
+type: Behavior
+lifecycle:
+  status: approved
+  approval_record:
+    owner_role: tech-lead
+    approver_identity: cyberash
+    timestamp: 2026-12-11T09:58:40.615Z
+    change_request: approve sdd context and report oracle sensitivity section (DLT-014, DLT-015)
+    scope: first-time-approval
+partition_id: sdd-cli
+title: report --pr-summary section 6 — Oracle sensitivity checks
+given: |
+  - cwd has a readable .sdd/config.json
+  - the resolved spec files contain N records whose `test_obligation`
+    block carries a non-empty `sensitivity_checks` list; each list item is
+    one violation to introduce into the implementation
+when: |
+  user runs `sdd report --pr-summary`
+then: |
+  - the emitted markdown contains a `### Oracle sensitivity checks` heading
+    after the `### Debt budget delta` section
+  - when N > 0, the heading is followed by one bullet per (record id,
+    violation) pair, in spec order, naming the id and the violation text
+    and carrying two fill-in slots: the test that failed and the diff that
+    introduced the violation
+  - when N == 0, the heading is followed by a placeholder line
+  - a record without `sensitivity_checks` produces no bullet
+  - `sdd lint` and `sdd ready` accept a record with or without the field
+    and their exit codes do not depend on it
+out_of_scope:
+  - introducing the violation or running the tests
+  - checking that the fill-in slots were filled
+applicability:
+  invariant_to_all_axes: true
+data_scope: not_applicable
+applicability_reason: read-only emission
+policy_refs:
+  - sdd-cli:POL-001
+test_obligation:
+  predicate: |
+    Against a fixture where record A declares two sensitivity_checks and
+    record B declares none, the section lists exactly two bullets, both
+    naming A and each carrying its violation text and both fill-in slots;
+    against a fixture with no sensitivity_checks the section holds the
+    placeholder; `sdd lint` exits 0 on both fixtures.
+  test_template: integration
+  boundary_classes:
+    - no record declares sensitivity_checks
+    - one record with one check
+    - one record with two checks
+    - record with an empty sensitivity_checks list
+  failure_scenarios:
+    - section absent or placed before `### Debt budget delta`
+    - a record without the field produces a bullet
+    - the field makes `sdd lint` report an error on an existing spec
 ---
 ```
 
@@ -7218,6 +7516,176 @@ test_obligation:
 ---
 ```
 
+```yaml
+---
+id: sdd-cli:CTR-035
+type: Contract
+lifecycle:
+  status: approved
+  approval_record:
+    owner_role: tech-lead
+    approver_identity: cyberash
+    timestamp: 2026-12-11T09:58:40.681Z
+    change_request: approve sdd context and report oracle sensitivity section (DLT-014, DLT-015)
+    scope: first-time-approval
+partition_id: sdd-cli
+title: sdd context argv contract
+surface_ref: sdd-cli:SUR-001
+schema:
+  binary: sdd
+  subcommands:
+    - name: context
+      positionals:
+        - name: path
+          value: file or directory path, relative to cwd or absolute under cwd
+          required: exactly one of <path> and --dangling
+      flags:
+        - name: --dangling
+          values: "<flag, no value>"
+        - name: --format
+          values: [json, human]
+          default: human
+preconditions:
+  - cwd contains a readable .sdd/config.json
+postconditions:
+  - process exits with a code from CTR-002
+  - read-only on the working tree
+external_identifiers:
+  - subcommand name (context)
+  - flag names (--dangling, --format)
+compatibility_rules:
+  - renaming the subcommand or a flag => major bump on SUR-001
+  - removing a flag => major bump on SUR-001
+  - adding a flag with a default => minor bump on SUR-001
+error_taxonomy:
+  - "exit 0 — <path> mode always; --dangling mode when no bound path is missing"
+  - "exit 1 — --dangling mode when a bound path is missing"
+  - "exit 2 — config error or invalid invocation (BEH-088)"
+applicability:
+  invariant_to_all_axes: true
+concurrency_model:
+  actor_concurrency: single_per_process
+  read_consistency: strong
+  idempotency: read_only
+  time_source: none
+data_scope:
+  not_applicable: read_only_command_does_not_touch_persistent_state
+  reason: context only emits stdout and stderr
+policy_refs:
+  - sdd-cli:POL-001
+test_obligation:
+  predicate: |
+    The argv parser accepts `context <path>` and `context --dangling`, each
+    with --format=json|human, and rejects no argument, two paths, a path
+    with --dangling, an unknown flag and --format=yaml with exit 2.
+  test_template: unit
+  boundary_classes:
+    - path only
+    - --dangling only
+    - each form with each --format value
+    - no argument
+    - two paths
+    - path with --dangling
+    - unknown flag
+    - --format=yaml
+  failure_scenarios:
+    - silent acceptance of an unknown flag
+    - a second path is silently dropped
+---
+```
+
+```yaml
+---
+id: sdd-cli:CTR-036
+type: Contract
+lifecycle:
+  status: approved
+  approval_record:
+    owner_role: tech-lead
+    approver_identity: cyberash
+    timestamp: 2026-12-11T09:58:40.745Z
+    change_request: approve sdd context and report oracle sensitivity section (DLT-014, DLT-015)
+    scope: first-time-approval
+partition_id: sdd-cli
+title: sdd context JSON output schema
+surface_ref: sdd-cli:SUR-001
+schema:
+  format_version: 1
+  on_path:
+    type: object
+    required: [format_version, path, binding_state, records]
+    properties:
+      format_version: { const: 1 }
+      path:           { type: string }
+      binding_state:  { enum: [bound, unbound, no_bindings] }
+      records:
+        type: array
+        items:
+          type: object
+          required: [id, type, status, title, bound_by]
+          properties:
+            id:       { type: string }
+            type:     { type: [string, "null"] }
+            status:   { type: [string, "null"] }
+            title:    { type: [string, "null"] }
+            bound_by: { type: array, items: { type: string } }
+  on_dangling:
+    type: object
+    required: [format_version, dangling_count, dangling]
+    properties:
+      format_version: { const: 1 }
+      dangling_count: { type: integer }
+      dangling:
+        type: array
+        items:
+          type: object
+          required: [binding_id, path]
+          properties:
+            binding_id: { type: string }
+            path:       { type: string }
+preconditions:
+  - --format=json was passed
+postconditions:
+  - stdout is exactly one JSON object terminated by LF
+  - "`path` is the queried path relative to cwd, in posix form"
+  - "`records` is empty exactly when binding_state is not `bound`"
+external_identifiers:
+  - field names; format_version
+  - binding_state values (bound, unbound, no_bindings)
+notes: |
+  `title` follows the CTR-026 fallback chain (title, else name, else null).
+  `bound_by` lists the binding record ids through which the row was found.
+compatibility_rules:
+  - renaming any field                => major bump on SUR-001
+  - removing a field                  => major bump on SUR-001
+  - removing a binding_state value    => major bump on SUR-001
+  - adding an optional field          => minor bump on SUR-001
+  - adding a binding_state value      => major bump on SUR-001
+  - bumping format_version            => major bump on SUR-001
+applicability:
+  invariant_to_all_axes: true
+concurrency_model:
+  not_applicable: schema_describes_static_envelope_shape
+  reason: envelope shape has no runtime concurrency dimension
+data_scope: all_data
+policy_refs:
+  - sdd-cli:POL-001
+test_obligation:
+  predicate: |
+    JSON output validates against on_path for every BEH-085 and BEH-086 path
+    and against on_dangling for every BEH-087 path.
+  test_template: contract
+  boundary_classes:
+    - bound
+    - unbound
+    - no_bindings
+    - target id with no record
+    - dangling list empty
+    - dangling list non-empty
+  failure_scenarios: [missing field, extra field, wrong type, records non-empty when not bound]
+---
+```
+
 ---
 
 ## 8. Invariants
@@ -7310,13 +7778,15 @@ out_of_scope:
   - hypothetical future `sdd apply` command (not in v1; §18)
 test_obligation:
   predicate: |
-    After every BEH-001..010 run, and after `sdd record list` and
-    `sdd record get` (BEH-054..057), mtime/inode/size of <spec_file>,
-    .sdd/config.json, and .git/* are unchanged.
+    After every BEH-001..010 run, after `sdd record list` and
+    `sdd record get` (BEH-054..057), and after `sdd context <path>` and
+    `sdd context --dangling` (BEH-085..087), mtime/inode/size of
+    <spec_file>, .sdd/config.json, and .git/* are unchanged.
   test_template: integration
   boundary_classes:
     - each BEH path × each --format mode
     - record list / record get × each --format mode
+    - context <path> / context --dangling × each --format mode
   failure_scenarios:
     - any byte of spec_file changes
 ---
@@ -9806,6 +10276,154 @@ test_obligation:
 ---
 ```
 
+```yaml
+---
+id: sdd-cli:DLT-014
+type: Delta
+lifecycle:
+  status: approved
+  approval_record:
+    owner_role: tech-lead
+    approver_identity: cyberash
+    timestamp: 2026-12-11T09:58:40.200Z
+    change_request: approve sdd context and report oracle sensitivity section (DLT-014, DLT-015)
+    scope: first-time-approval
+partition_id: sdd-cli
+title: "v2.1.1 → next — add `sdd context` (records bound to a path); SUR-001 0.4.0 → 0.5.0"
+target_ids:
+  - sdd-cli:SUR-001    # minor bump; members += CTR-035, CTR-036 via surface_impact
+  - sdd-cli:CTR-035    # new — context argv contract
+  - sdd-cli:CTR-036    # new — context JSON envelope
+  - sdd-cli:BEH-085    # new — records bound to a path
+  - sdd-cli:BEH-086    # new — unbound path vs spec without bindings
+  - sdd-cli:BEH-087    # new — --dangling
+  - sdd-cli:BEH-088    # new — invalid invocation (exit 2)
+kind: replace
+compatibility_action: ignore
+baseline_version: sdd-cli:BL-001@v2.1.0
+surface_impact:
+  - id: sdd-cli:SUR-001
+    intended_version: "0.5.0"
+description: |
+  Adds one read-only CLI subcommand. `sdd context <path>` answers "which
+  normative records govern this file": it reads the binding records the
+  same way `sdd refresh` builds its footprint (footprint.binding_id_prefix,
+  footprint.binding_field, a bound path covers itself and everything below
+  it) and lists the target records of every binding that covers <path>.
+  The answer carries a three-valued binding_state so that an empty result
+  is never ambiguous: `unbound` (the spec has bindings, none covers the
+  path) is not evidence that no requirement applies, and `no_bindings`
+  says the spec cannot answer at all.
+
+  `sdd context --dangling` lists bound paths that exist in no form in the
+  working tree and exits 1 when there are any. It is a separate, opt-in
+  check: `sdd ready`, `sdd lint` and `sdd check` are untouched, so a spec
+  that is green today stays green.
+
+  No record format changes. The command reads existing binding records as
+  they are written today; a spec authored for any earlier CLI version
+  works unchanged. No diagnostic id is published (SUR-009 unchanged).
+  Existing subcommands and argv shapes are unchanged, so SUR-001 takes a
+  minor bump 0.4.0 -> 0.5.0 and gains CTR-035 / CTR-036 as members,
+  materialised via surface_impact at finalize (BEH-073).
+
+  compatibility_action=ignore: a consumer of SUR-001 sees one new
+  subcommand; no existing argv shape, exit code, or envelope changes.
+
+  Out of scope: delivering the answer to an agent through a hook
+  (`sdd install`), a stricter binding format, markers inside source files,
+  judging whether a binding is semantically right.
+tests_old_behavior:
+  - every existing token/check/refresh/lint/ready/record/install/init test
+    stays green (no existing subcommand changes)
+  - tests/integration/fs-readonly.test.ts gains `sdd context <path>` and
+    `sdd context --dangling` among the invocations that write nothing
+tests_new_behavior:
+  - to:sdd-cli:BEH-085
+  - to:sdd-cli:BEH-086
+  - to:sdd-cli:BEH-087
+  - to:sdd-cli:BEH-088
+  - to:sdd-cli:CTR-035
+  - to:sdd-cli:CTR-036
+caveats:
+  - "The footprint logic moves from src/features/refresh/domain/Footprint.ts to src/shared/domain/Footprint.ts so that two slices can use it without a cross-feature import (INV-004 / CST-003); the IMP-* record that binds the refresh slice is edited to the new path in the same change."
+  - "INV-002's test_obligation enumerates the read-only invocations; adding `sdd context` to that enumeration is a clarification of an approved record and is applied by the partition owner's sanctioned manual edit, as in DLT-012."
+  - "BL-001's freshness_token goes stale once src and tests change; a `sdd refresh` plus token re-record is required before implementation-valid."
+---
+```
+
+```yaml
+---
+id: sdd-cli:DLT-015
+type: Delta
+lifecycle:
+  status: approved
+  approval_record:
+    owner_role: tech-lead
+    approver_identity: cyberash
+    timestamp: 2026-12-11T09:58:40.271Z
+    change_request: approve sdd context and report oracle sensitivity section (DLT-014, DLT-015)
+    scope: first-time-approval
+partition_id: sdd-cli
+title: "v2.1.1 → next — report section 6 `Oracle sensitivity checks`; SUR-012 0.4.0 → 0.5.0"
+target_ids:
+  - sdd-cli:SUR-012    # minor bump (CTR-024: appending a section after section 5)
+  - sdd-cli:CTR-024    # sections_in_order += "### Oracle sensitivity checks"
+  - sdd-cli:BEH-041    # "five sections" -> six
+  - sdd-cli:BEH-089    # new — section 6
+kind: replace
+compatibility_action: ignore
+baseline_version: sdd-cli:BL-001@v2.1.0
+surface_impact:
+  - id: sdd-cli:SUR-012
+    intended_version: "0.5.0"
+description: |
+  A green test with a `@covers` marker does not show that the test can
+  fail when the requirement is broken. This Delta gives the spec author an
+  optional place to name the violations a test must catch, and gives the
+  PR report a section that asks for the evidence.
+
+  New optional field inside `test_obligation`: `sensitivity_checks`, a
+  list of strings. Each string names one violation to introduce into the
+  implementation (for example "the payment port is called twice"). The
+  field is written and approved together with the record, so it does not
+  depend on the code that will be tested.
+
+  `sdd report --pr-summary` appends a sixth section, `### Oracle
+  sensitivity checks`: one bullet per (record id, violation) with two
+  fill-in slots, the test that failed and the diff that introduced the
+  violation. The author of the change introduces the violation, runs the
+  unchanged test through the public entry point, records what failed and
+  reverts. Without any `sensitivity_checks` in the spec the section holds
+  a placeholder.
+
+  Backward compatibility: the field is optional, `sdd lint` and
+  `sdd ready` neither require nor inspect it, and no exit code changes.
+  A spec written for an earlier version produces the same report plus one
+  placeholder section at the end. CTR-024 already classifies "appending a
+  new section after section 5" as a minor bump on SUR-012.
+
+  CTR-024 (sections_in_order) and BEH-041 (the count "five") are approved
+  records whose text changes; following DLT-012 they are edited by the
+  partition owner's sanctioned manual edit after this Delta is approved.
+
+  compatibility_action=ignore: a consumer grepping for the five existing
+  headings still finds each exactly once, in the same order.
+
+  Out of scope: introducing violations automatically (mutation testing),
+  verifying that the slots were filled, any gate on the field.
+tests_old_behavior:
+  - tests of BEH-041 and BEH-044..BEH-048 keep asserting the five existing
+    headings exactly once and in order
+tests_new_behavior:
+  - to:sdd-cli:BEH-089
+  - to:sdd-cli:CTR-024
+  - to:sdd-cli:BEH-041
+caveats:
+  - "The methodology text under rules/ gains a description of `sensitivity_checks` and of the PR-report section in the same change."
+---
+```
+
 ---
 
 ## 16. Implementation bindings
@@ -9932,7 +10550,7 @@ binding:
     inbound_adapter: src/features/refresh/adapters/inbound/CliRefreshHandler.ts
     application: src/features/refresh/application/BuildRefreshStubs.ts
     domain:
-      - src/features/refresh/domain/Footprint.ts
+      - src/shared/domain/Footprint.ts
       - src/features/refresh/domain/DiffStubs.ts
     outbound_ports:
       - src/features/refresh/ports/outbound/RefreshClockPort.ts
@@ -10013,7 +10631,7 @@ partition_id: sdd-cli
 target_ids:
   - sdd-cli:BEH-006
 binding:
-  domain: src/features/refresh/domain/Footprint.ts
+  domain: src/shared/domain/Footprint.ts
 authority: code_annotation
 verification_method: tests/unit/Footprint.test.ts
 ---
@@ -10886,6 +11504,37 @@ binding:
   conformance: src/shared/domain/VcsConformance.ts
 authority: code_annotation
 verification_method: tests/integration/vcs-external-adapter.test.ts (fake adapter package)
+---
+```
+
+```yaml
+---
+id: sdd-cli:IMP-037
+type: ImplementationBinding
+lifecycle:
+  status: approved
+  approval_record:
+    owner_role: tech-lead
+    approver_identity: cyberash
+    timestamp: 2026-12-11T09:58:40.813Z
+    change_request: approve sdd context and report oracle sensitivity section (DLT-014, DLT-015)
+    scope: first-time-approval
+partition_id: sdd-cli
+title: sdd context feature-slice
+target_ids:
+  - sdd-cli:BEH-085
+  - sdd-cli:BEH-086
+  - sdd-cli:BEH-087
+  - sdd-cli:BEH-088
+  - sdd-cli:CTR-035
+  - sdd-cli:CTR-036
+binding:
+  feature_slice:
+    root: src/features/context
+  shared_domain:
+    footprint: src/shared/domain/Footprint.ts
+authority: code_annotation
+verification_method: tests/integration/context.test.ts and tests/unit/context-argv.test.ts
 ---
 ```
 
