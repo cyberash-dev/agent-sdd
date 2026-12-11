@@ -127,10 +127,10 @@ node dist/cli.js record add --after <id> --content "$BODY"  # new draft/proposed
 node dist/cli.js context <path>             # bound · unbound · no_bindings
 node dist/cli.js context --dangling         # bound paths missing on disk; exit 1 if any
 
-# distribute the SDD methodology rules (+ Claude hooks) into the agent config
+# distribute the SDD methodology rules (+ hooks) into the agent config
 node dist/cli.js install all --dry-run      # preview, write nothing
 node dist/cli.js install claude             # ~/.claude (@import, skill, 2 hooks)
-node dist/cli.js install codex              # ~/.codex/sdd + AGENTS.md reference
+node dist/cli.js install codex              # ~/.codex/sdd + AGENTS.md reference + 2 hooks in hooks.json
 node dist/cli.js install all --scope project  # into THIS repo (default scope=user)
 ```
 
@@ -210,7 +210,10 @@ spec update, like everything else.)
   agent-config set under `process.cwd()` (`./CLAUDE.md`, `./AGENTS.md`,
   `./.claude/**`, `./.codex/**`) and never `spec/*.md`, `.sdd/config.json`,
   `.git`, or source (`INV-016` / `POL-003` / `POL-001`). Project-scope hook
-  commands use `$CLAUDE_PROJECT_DIR/...` (not absolute paths). The
+  commands use `$CLAUDE_PROJECT_DIR/...` for Claude and
+  `"$(git rev-parse --show-toplevel)/..."` for Codex (not absolute paths).
+  Codex hooks go to `.codex/hooks.json` and run only after the user trusts
+  them through `/hooks` (`BEH-090`). The
   scope→layout split lives in `installLayout()` in `InstallPlan.ts`; the
   memory file, `@import`/reference prefix, and hook command all branch on
   scope. It is plan-then-apply (a missing packaged source aborts before any

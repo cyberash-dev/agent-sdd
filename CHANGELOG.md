@@ -10,6 +10,26 @@ landed.
 
 ## [Unreleased]
 
+### Added
+
+- **`sdd install codex` installs the two PreToolUse hooks.** Codex gained a
+  hook host, so the scripts are copied to `.codex/sdd/hooks/` and merged into
+  `.codex/hooks.json` (`~/.codex` for `--scope user`, the project root for
+  `--scope project`), keeping every other hook and key of that file. The
+  scripts understand the Codex call shapes: the lint reminder reads the file
+  paths out of an `apply_patch`, and the spec-read guard checks shell
+  commands, looking through a `sh|bash|zsh -c` wrapper. Codex runs a new or
+  changed hook only after you trust it through `/hooks`; the installer says
+  so. A `hooks.json` that is not a JSON object fails the install with
+  `hooks-config-invalid` before any write. Spec: `BEH-090..092`, `DLT-016`;
+  `SUR-016` takes a minor bump to `1.1.0`.
+- **A malformed hooks file no longer gets overwritten.** The same check now
+  guards `.claude/settings.json`: invalid JSON, a non-object `hooks` or a
+  non-array `hooks.PreToolUse` ends the install with `hooks-config-invalid`
+  (exit 1) before any write. Before, invalid JSON crashed the CLI and a
+  wrongly typed `hooks` was silently replaced. Installs over a well-formed
+  file are unchanged.
+
 ## [2.2.0] — 2026-12-11
 
 ### Added

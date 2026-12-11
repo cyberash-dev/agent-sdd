@@ -30,8 +30,8 @@ v1.4.0 it is:
 | skill | `skills/spec-driven-development/SKILL.md` | an on-demand skill | The full reference with tables + rationale, loaded when needed. |
 | reference | `enforcement_registry.md` | reference file | requirement → enforcement-class → executor mapping (`ENF-*`). |
 | data | `skills/…/data/weasel-words.json` | data file | The canonical weasel-word list used by lint reasoning. |
-| hook | `hooks/sdd-lint-reminder.sh` | a `PreToolUse` hook (Claude) | Reminds the agent to run `sdd lint` after editing a spec file. |
-| hook | `hooks/sdd-spec-read-guard.sh` | a `PreToolUse` hook (Claude) | Denies `Read`/`cat`/`grep` of `spec/*.md`, forcing `sdd record`. |
+| hook | `hooks/sdd-lint-reminder.sh` | a `PreToolUse` hook (Claude, Codex) | Reminds the agent to run `sdd lint` after editing a spec file. |
+| hook | `hooks/sdd-spec-read-guard.sh` | a `PreToolUse` hook (Claude, Codex) | Denies `Read`/`cat`/`grep` of `spec/*.md`, forcing `sdd record`. |
 
 The context rules are small and always-on; the skill is the deep manual pulled
 in on demand; the two hooks are the *mechanical* half that keeps a Claude agent
@@ -64,9 +64,14 @@ sdd install all          # both
 
 - Every rule is copied to `~/.codex/sdd/` and listed in a managed block in
   `~/.codex/AGENTS.md`.
-- Codex has no `@import` mechanism and no hook host, so the hooks are **reported
-  as skipped** — the rules still apply, but the two enforcement hooks are
-  Claude-only.
+- Codex has no `@import` mechanism, so the rules are referenced by path.
+- The two hook scripts are copied to `~/.codex/sdd/hooks/` and merged into
+  `~/.codex/hooks.json` as `PreToolUse` entries; every other hook and key of
+  that file is kept. Codex edits through `apply_patch` and reads through its
+  shell, and the scripts understand both shapes.
+- Codex runs a new or changed hook only after you trust it: open `/hooks` in
+  Codex after the install. If another tool regenerates `hooks.json`, re-run
+  `sdd install codex`.
 
 ---
 
@@ -83,11 +88,15 @@ sdd install all --scope project    # into THIS repo
 - **`project`** — writes the agent config into the **current repository** so a
   team can commit the SDD setup and share it:
   - `./CLAUDE.md` and `./AGENTS.md` at the repo root;
-  - rules, skills, and `settings.json` under `./.claude/**` and `./.codex/**`.
+  - rules, skills, and `settings.json` under `./.claude/**`; rules and
+    `hooks.json` under `./.codex/**`.
 
-  Project-scope `settings.json` hook commands use
-  `$CLAUDE_PROJECT_DIR/.claude/sdd/…` (not absolute paths), so a committed
-  `settings.json` is portable across machines and checkouts.
+  Project-scope hook commands are not absolute paths, so the committed
+  files are portable across machines and checkouts: `settings.json` uses
+  `$CLAUDE_PROJECT_DIR/.claude/sdd/…`, and `.codex/hooks.json` uses
+  `"$(git rev-parse --show-toplevel)/.codex/sdd/…"`. Codex loads project
+  hooks only from a trusted project, and each teammate trusts them through
+  `/hooks`.
 
 Project scope writes **only** that agent-config set. It never touches
 `spec/*.md`, `.sdd/config.json`, `.git`, or your source. This is a hard boundary

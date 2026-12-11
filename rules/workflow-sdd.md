@@ -53,5 +53,6 @@ The `sdd` CLI is part of the SDD workflow when the project carries
 phase-to-command mapping, and troubleshooting are in
 `@sdd/sdd-cli-usage.md`. The lint reminder is wired via
 `sdd/hooks/sdd-lint-reminder.sh` (PreToolUse on Edit/Write for spec
-files); direct reads of spec files are denied by
-`sdd/hooks/sdd-spec-read-guard.sh` (PreToolUse on Read/Bash/Grep/Glob).
+files; in Codex, on apply_patch); direct reads of spec files are denied by
+`sdd/hooks/sdd-spec-read-guard.sh` (PreToolUse on Read/Bash/Grep/Glob; in
+Codex, on shell commands).

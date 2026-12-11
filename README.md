@@ -86,12 +86,12 @@ options (local path, tarball) are in [docs/commands.md](docs/commands.md).
 ### 3. Teach your agent the methodology
 
 This is what makes an AI agent *follow* SDD instead of just having the CLI
-available. One command installs the rules, an on-demand skill, and (for Claude)
+available. One command installs the rules, an on-demand skill (Claude), and
 the enforcement hooks into your agent config:
 
 ```sh
 npx sdd install claude      # ~/.claude  (rules + skill + 2 hooks)
-npx sdd install codex       # ~/.codex   (rules + AGENTS.md reference)
+npx sdd install codex       # ~/.codex   (rules + AGENTS.md reference + 2 hooks; trust them via /hooks)
 npx sdd install all         # both
 npx sdd install all --dry-run   # preview, write nothing
 ```
@@ -158,7 +158,7 @@ contract becomes enforceable in practice.
 | `sdd context` | List the records bound to a file or directory (`--dangling`: bound paths that no longer exist). |
 | `sdd report`  | Emit a PR-summary skeleton against a base ref.                               |
 | `sdd doctor`  | Check CLI ↔ enforcement-registry version compatibility.                      |
-| `sdd install` | Distribute the SDD methodology rules (+ Claude hooks) into your agent config.|
+| `sdd install` | Distribute the SDD methodology rules (+ hooks) into your agent config.       |
 
 Every flag, exit code, and output shape is in **[docs/commands.md](docs/commands.md)**.
 All commands are **read-only on the spec except `sdd approve` / `sdd finalize`**,
