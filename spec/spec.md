@@ -605,7 +605,7 @@ lifecycle:
     reviewed_test_oracle: tests/integration/install.test.ts::scope-project
 partition_id: sdd-cli
 name: sdd-cli/install
-version: "1.0.0"
+version: "1.1.0"
 boundary_type: cli
 members:
   - sdd-cli:CTR-029
@@ -4467,13 +4467,12 @@ given: |
 when: user runs `sdd install codex` (with optional --format=json|human)
 then: |
   - every manifest artifact whose targets include `codex` is copied to
-    <home>/.codex/sdd/<source> (Codex has no @import and no hooks)
+    <home>/.codex/sdd/<source> (Codex has no @import)
   - a sentinel-marked managed block in <home>/.codex/AGENTS.md is inserted or
     replaced in place, listing the installed kind=context files by path; bytes
     outside the markers are unchanged
-  - kind=hook artifacts are not installed (Codex has no PreToolUse host); the
-    output states hooks were skipped
-  - exits 0; --format=json => CTR-030 envelope with hooks recorded as skipped
+  - kind=hook artifacts targeted at codex are installed per BEH-090
+  - exits 0; --format=json => CTR-030 envelope listing the actions taken
 negative_cases:
   - manifest or a packaged rule file is missing => see BEH-071
   - no target / unknown target => see BEH-070
@@ -4489,14 +4488,13 @@ test_obligation:
   predicate: |
     With $SDD_INSTALL_HOME set to a temp dir, `sdd install codex` exits 0,
     copies every codex-targeted artifact under .codex/sdd/, inserts a
-    reference-list block into AGENTS.md, installs no settings.json/hooks, and
-    the JSON envelope records the hooks as skipped.
+    reference-list block into AGENTS.md and writes no .codex/settings.json;
+    the hooks follow BEH-090.
   test_template: integration
   boundary_classes:
     - fresh home (no .codex)
     - existing AGENTS.md with user content
   failure_scenarios:
-    - a hook is written for codex
     - a write lands inside the repo working tree
 ---
 ```
@@ -4747,8 +4745,8 @@ then: |
     deduped by matcher+command; pre-existing user hooks are preserved
   - every codex-targeted artifact is written under <project_root>/.codex/sdd/;
     a managed reference block is inserted or replaced in <project_root>/AGENTS.md
-    (repo root) listing the `.codex/sdd/<file>` paths; hooks are skipped (Codex
-    has no PreToolUse host)
+    (repo root) listing the `.codex/sdd/<file>` paths; the hooks are merged
+    into <project_root>/.codex/hooks.json per BEH-090
   - the install opens for write only the paths above; it never writes
     <config.spec_file>, .sdd/config.json, .git, or any other repo path
   - exits 0; --format=json => CTR-030 envelope with `scope: "project"`
@@ -5343,6 +5341,225 @@ test_obligation:
     - section absent or placed before `### Debt budget delta`
     - a record without the field produces a bullet
     - the field makes `sdd lint` report an error on an existing spec
+---
+```
+
+```yaml
+---
+id: sdd-cli:BEH-090
+type: Behavior
+lifecycle:
+  status: approved
+  approval_record:
+    owner_role: tech-lead
+    approver_identity: cyberash
+    timestamp: 2026-12-11T11:15:55.236Z
+    change_request: approve codex hooks install (DLT-016)
+    scope: first-time-approval
+partition_id: sdd-cli
+title: sdd install codex — install the PreToolUse hooks into the Codex hooks.json
+given: |
+  - the packaged rules tree and rules/manifest.json (CST-008) resolve
+    relative to the running CLI
+  - the manifest lists kind=hook artifacts whose targets include `codex`
+  - the destination root resolves per --scope: <home> (os.homedir() or
+    $SDD_INSTALL_HOME) for user, process.cwd() for project
+when: user runs `sdd install codex` or `sdd install all` (any --scope, with optional --format=json|human)
+then: |
+  - every kind=hook artifact targeted at codex is copied, executable, to
+    <root>/.codex/sdd/<source>
+  - each is merged into <root>/.codex/hooks.json as a `hooks.PreToolUse` entry
+    `{ matcher: artifact.event, hooks: [{ type: "command", command }] }`,
+    deduped by matcher+command; every other key and every pre-existing hook
+    entry of the file is preserved; a missing file is created
+  - the command is the absolute path <home>/.codex/sdd/<source> for --scope
+    user, and `"$(git rev-parse --show-toplevel)/.codex/sdd/<source>"` for
+    --scope project
+  - the action list carries one `copy` and one `merge_hook` action per hook
+    (path `.codex/hooks.json`), and no `skip` action for a hook that targets
+    codex
+  - human output ends with one line telling the user that Codex runs a new
+    or changed hook only after it is trusted through `/hooks`
+  - a kind=hook artifact that does not target codex is still reported as
+    `skip` and nothing is written for it
+negative_cases:
+  - <root>/.codex/hooks.json exists and is not a JSON object => the install
+    fails before writing any byte (plan-then-apply, INV-016)
+  - --dry-run => see BEH-069 (no byte written)
+out_of_scope:
+  - trusting the installed hooks on the user's behalf (Codex records trust
+    per hook hash; the installer never edits config.toml)
+  - enabling the Codex `hooks` feature flag
+  - hooks declared inline in config.toml
+applicability:
+  invariant_to_all_axes: true
+data_scope: all_data
+policy_refs:
+  - sdd-cli:POL-001
+  - sdd-cli:POL-003
+test_obligation:
+  predicate: |
+    With $SDD_INSTALL_HOME set to a temp dir holding a .codex/hooks.json with
+    one unrelated SessionStart hook and one unrelated PreToolUse hook,
+    `sdd install codex` exits 0, writes both hook scripts executable under
+    .codex/sdd/hooks/, and leaves a hooks.json that still holds both
+    unrelated entries plus exactly two new PreToolUse entries whose matchers
+    are the manifest events and whose commands are the absolute script
+    paths; a second run leaves hooks.json byte-identical; with --scope
+    project the commands start with "$(git rev-parse --show-toplevel)/.codex/.
+  test_template: integration
+  boundary_classes:
+    - fresh home (no .codex/hooks.json)
+    - existing hooks.json with unrelated hooks
+    - second run (idempotent)
+    - project scope
+    - dry-run
+    - hooks.json that is not a JSON object
+    - json envelope
+  failure_scenarios:
+    - an unrelated hook or top-level key of hooks.json is dropped
+    - a second run appends duplicate entries
+    - a hook script is written without the executable bit
+    - a malformed hooks.json is overwritten
+---
+```
+
+```yaml
+---
+id: sdd-cli:BEH-091
+type: Behavior
+lifecycle:
+  status: approved
+  approval_record:
+    owner_role: tech-lead
+    approver_identity: cyberash
+    timestamp: 2026-12-11T11:15:55.297Z
+    change_request: approve codex hooks install (DLT-016)
+    scope: first-time-approval
+partition_id: sdd-cli
+title: lint-reminder hook — reminds on a Codex apply_patch that touches a spec file
+given: |
+  - the hook receives on stdin a PreToolUse JSON object whose `tool_name` is
+    `apply_patch`, whose `tool_input.command` is the patch text and whose
+    `cwd` is the session working directory
+  - the patch names files in `*** Add File: <path>`, `*** Update File:
+    <path>` and `*** Move to: <path>` header lines; a relative <path> is
+    read against `cwd`
+when: Codex invokes rules/hooks/sdd-lint-reminder.sh before the patch is applied
+then: |
+  - when a named path matches `**/spec/**/*.md` and lies in a tree that
+    carries `.sdd/config.json`, stdout is one JSON object whose
+    `hookSpecificOutput.hookEventName` is `PreToolUse` and whose
+    `hookSpecificOutput.additionalContext` names that path and tells the
+    agent to run `sdd lint`; the object carries no `permissionDecision`
+  - otherwise the hook writes nothing
+  - the hook exits 0 in both cases and never blocks the patch
+  - for an input whose `tool_input` carries `file_path` or `path` (Claude
+    Code Edit/Write) the output is unchanged from v2.2.0
+out_of_scope:
+  - spec files outside a `spec/` directory
+  - "patch headers that delete a file (`*** Delete File:`)"
+applicability:
+  invariant_to_all_axes: true
+data_scope: not_applicable
+applicability_reason: the hook reads stdin and probes for .sdd/config.json only
+policy_refs:
+  - sdd-cli:POL-001
+test_obligation:
+  predicate: |
+    Fed an apply_patch input whose patch updates `spec/spec.md` relative to
+    the cwd of an SDD project, the script exits 0 and prints additionalContext
+    naming `<cwd>/spec/spec.md` and `sdd lint`, without permissionDecision;
+    fed a patch that updates only `src/a.ts`, or the same spec patch with a
+    cwd outside any SDD project, it exits 0 with empty stdout; fed the Claude
+    Edit input for the same spec file it prints the v2.2.0 output.
+  test_template: integration
+  boundary_classes:
+    - Update File header on a spec file
+    - Add File header on a spec file
+    - Move to header on a spec file
+    - patch touching two files, one of them a spec file
+    - patch touching no spec file
+    - absolute path in the header
+    - cwd outside an SDD project
+    - Claude Edit input (regression)
+  failure_scenarios:
+    - a spec patch produces no reminder
+    - a non-spec patch produces a reminder
+    - the Claude Edit output changes
+---
+```
+
+```yaml
+---
+id: sdd-cli:BEH-092
+type: Behavior
+lifecycle:
+  status: approved
+  approval_record:
+    owner_role: tech-lead
+    approver_identity: cyberash
+    timestamp: 2026-12-11T11:15:55.358Z
+    change_request: approve codex hooks install (DLT-016)
+    scope: first-time-approval
+partition_id: sdd-cli
+title: spec-read guard hook — denies a Codex shell read of a spec file
+given: |
+  - the hook receives on stdin a PreToolUse JSON object for a shell tool
+    call: `tool_input.command` is the command, as a string or as an argv
+    array, and `cwd` lies in a tree that carries `.sdd/config.json`
+  - Codex has no Read/Grep/Glob tools; it reads files through the shell
+when: Codex invokes rules/hooks/sdd-spec-read-guard.sh before the command runs
+then: |
+  - the command is taken from `tool_input.command` whatever `tool_name`
+    says, except for `apply_patch`; an argv array is joined with spaces
+  - one leading shell wrapper is removed before the check: `sh`, `bash` or
+    `zsh` (with or without a directory prefix) followed by `-c` or `-lc`,
+    with the wrapped command taken out of its quotes
+  - when the first word of the remaining command is a content reader
+    (cat, bat, less, more, head, tail, nl, sed, awk, grep, egrep, fgrep, rg,
+    ag, view, vi, vim, nano, open) and the command references a
+    `spec/*.md` path, stdout is the deny object
+    `hookSpecificOutput.permissionDecision: "deny"` with a
+    `permissionDecisionReason` naming `sdd record list` / `sdd record get`
+  - otherwise the hook writes nothing; `sdd`, `git` and `apply_patch` calls
+    are never denied
+  - the hook exits 0 in every case
+  - for Claude Code Read/Bash/Grep/Glob inputs the decision is unchanged
+    from v2.2.0
+out_of_scope:
+  - a spec read placed after another command (`cd x && cat spec/spec.md`)
+  - reads through an interpreter (python, node, perl)
+applicability:
+  invariant_to_all_axes: true
+data_scope: not_applicable
+applicability_reason: the hook reads stdin and probes for .sdd/config.json only
+policy_refs:
+  - sdd-cli:POL-001
+test_obligation:
+  predicate: |
+    Inside an SDD project the script denies `cat spec/spec.md`,
+    `bash -lc 'sed -n 1,40p spec/spec.md'`, `/bin/zsh -lc "rg id: spec/spec.md"`
+    and the argv form ["bash","-lc","nl -ba spec/spec.md"], under tool names
+    `Bash`, `exec_command` and `shell`; it stays silent for
+    `sdd record get x`, `bash -lc 'git diff spec/spec.md'`, `cat src/a.ts`,
+    an apply_patch input whose patch text mentions `spec/spec.md`, and any
+    of the denied commands with a cwd outside an SDD project.
+  test_template: integration
+  boundary_classes:
+    - plain reader command
+    - bash -lc wrapper with single quotes
+    - zsh -lc wrapper with a directory prefix and double quotes
+    - argv-array command
+    - tool_name other than Bash
+    - sdd / git command on a spec file
+    - apply_patch input
+    - cwd outside an SDD project
+    - Claude Read/Bash/Grep/Glob inputs (regression)
+  failure_scenarios:
+    - a wrapped reader command passes
+    - a git or sdd command is denied
+    - an apply_patch on a spec file is denied
 ---
 ```
 
@@ -8515,7 +8732,8 @@ never: |
   <config.spec_file>, <repo_root>/.sdd/config.json, <repo_root>/.git, or any
   other repo path. It writes only the relative paths enumerated by
   rules/manifest.json plus the managed blocks in CLAUDE.md / AGENTS.md and the
-  PreToolUse entries in settings.json. The install is plan-then-apply: if the
+  PreToolUse entries in settings.json and .codex/hooks.json. The install is
+  plan-then-apply: if the
   manifest or any packaged source is missing, it fails before writing any byte
   (no partial install).
 scope:
@@ -8907,8 +9125,8 @@ predicate: |
   <project_root>/.codex/**, where <project_root> = process.cwd(). The set of
   written paths MUST be exactly the relative paths declared in
   rules/manifest.json plus the managed blocks in the destination CLAUDE.md /
-  AGENTS.md and the PreToolUse entries in the destination settings.json. In
-  project scope it MUST NOT write <config.spec_file>,
+  AGENTS.md and the PreToolUse entries in the destination settings.json and
+  .codex/hooks.json. In project scope it MUST NOT write <config.spec_file>,
   <repo_root>/.sdd/config.json, <repo_root>/.git, or any other repo path. In
   user scope it MUST NOT write under <repo_root> at all. With --dry-run it MUST
   open no file for write.
@@ -10421,6 +10639,99 @@ tests_new_behavior:
   - to:sdd-cli:BEH-041
 caveats:
   - "The methodology text under rules/ gains a description of `sensitivity_checks` and of the PR-report section in the same change."
+---
+```
+
+```yaml
+---
+id: sdd-cli:DLT-016
+type: Delta
+lifecycle:
+  status: approved
+  approval_record:
+    owner_role: tech-lead
+    approver_identity: cyberash
+    timestamp: 2026-12-11T11:15:55.179Z
+    change_request: approve codex hooks install (DLT-016)
+    scope: first-time-approval
+partition_id: sdd-cli
+title: "v2.2.0 → next — `sdd install codex` installs the PreToolUse hooks; SUR-016 1.0.0 → 1.1.0"
+target_ids:
+  - sdd-cli:SUR-016    # minor bump
+  - sdd-cli:BEH-066    # "hooks are not installed (Codex has no PreToolUse host)" -> see BEH-090
+  - sdd-cli:BEH-072    # project scope: "hooks are skipped" -> see BEH-090
+  - sdd-cli:POL-003    # written set += the PreToolUse entries in <root>/.codex/hooks.json
+  - sdd-cli:INV-016    # same clause
+  - sdd-cli:BEH-090    # new — codex hooks install
+  - sdd-cli:BEH-091    # new — lint-reminder on apply_patch
+  - sdd-cli:BEH-092    # new — spec-read guard on a Codex shell command
+kind: replace
+compatibility_action: ignore
+baseline_version: sdd-cli:BL-001@v2.2.0
+surface_impact:
+  - id: sdd-cli:SUR-016
+    intended_version: "1.1.0"
+description: |
+  Codex gained a hook host: `hooks.json` under ~/.codex or <project>/.codex,
+  with a `PreToolUse` event, regex matchers over tool names, the same
+  `hookSpecificOutput` deny shape as Claude Code and model-visible
+  `additionalContext`. `sdd install codex` so far copied the rules and
+  reported both hooks as skipped ("codex has no PreToolUse host"). After
+  this Delta it installs them.
+
+  Three things change.
+
+  1. rules/manifest.json adds `codex` to the targets of the two kind=hook
+     artifacts. The manifest format is unchanged; the `event` matcher is
+     shared by both agents, because Codex matches `Edit|Write` against
+     apply_patch and `Bash` against its shell tools.
+  2. `sdd install codex` copies the scripts executable under
+     .codex/sdd/hooks/ and merges two PreToolUse entries into
+     .codex/hooks.json, preserving everything else in that file (BEH-090).
+  3. The two scripts learn the Codex input shapes. Codex edits through
+     apply_patch, whose file paths sit inside the patch text (BEH-091), and
+     reads through the shell, often behind a `bash -lc` wrapper (BEH-092).
+     Their behaviour on Claude Code inputs is unchanged.
+
+  Backward compatibility. A user who re-runs `sdd install codex` gets two
+  extra files and two extra entries in hooks.json; nothing is removed. Codex
+  skips a new or changed hook until the user trusts it through `/hooks`, so
+  the install changes Codex behaviour only after that explicit step. The
+  CTR-030 envelope keeps its shape: the `skip` op stays in the enum and is
+  simply no longer emitted for hooks that target codex. Claude installs are
+  byte-identical.
+
+  Approved records whose text changes, edited by the partition owner's
+  sanctioned manual edit after this Delta is approved (DLT-012 precedent):
+    - BEH-066 and BEH-072 drop "hooks are skipped / not installed (Codex has
+      no PreToolUse host)" and point to BEH-090; BEH-066's test_obligation
+      drops "installs no settings.json/hooks" and "records the hooks as
+      skipped".
+    - POL-003 and INV-016 extend the exact written set from "the PreToolUse
+      entries in the destination settings.json" to "... and in the
+      destination .codex/hooks.json". The outer boundary (<root>/.codex/**)
+      is unchanged.
+
+  compatibility_action=ignore: no argv shape, exit code or envelope field
+  changes.
+
+  Out of scope: trusting hooks on the user's behalf, the Codex feature flag,
+  a hook that feeds `sdd context` to the agent, other Codex events.
+tests_old_behavior:
+  - every existing install test for claude stays green and byte-identical
+  - tests/integration/spec-read-guard-hook.test.ts keeps passing unchanged
+  - the codex install tests that assert "no hooks written" and "hooks
+    recorded as skipped" are replaced by the BEH-090 tests (the behaviour
+    they pinned is the one this Delta replaces)
+tests_new_behavior:
+  - to:sdd-cli:BEH-090
+  - to:sdd-cli:BEH-091
+  - to:sdd-cli:BEH-092
+caveats:
+  - "INV-016 is stability=contractual and POL-003 is a Policy; a predicate change on either formally cascades to a major bump on every referencing Surface. The outer write boundary does not move (the new file lies under <root>/.codex/**, already allowed), only the enumeration of files inside it grows, so the bump proposed here is minor on SUR-016. The owner decides at approval whether a major bump applies."
+  - "The Codex hook contract (stdin fields, matcher aliases, output shapes) is taken from the Codex hooks documentation and from a local ~/.codex/hooks.json, not from a recorded hook invocation. The scripts accept both the string and the argv form of the shell command and any shell tool name for that reason; a live run in Codex is part of acceptance."
+  - "~/.codex/hooks.json may be regenerated by another tool that owns it; entries written by `sdd install` are restored by re-running it."
+  - "BL-001's freshness_token goes stale once src, tests and package.json change; a `sdd refresh` plus token re-record is required before implementation-valid."
 ---
 ```
 
