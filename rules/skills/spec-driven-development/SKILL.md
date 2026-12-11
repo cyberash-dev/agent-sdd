@@ -123,7 +123,7 @@ Anything not fixed in §3.1 as normative is the agent's call. **The agent MUST l
 
 ## 4. Traceability and Test obligations
 
-4.1. **Two-way N:M traceability** ID ↔ test. Before code-gen there are no executable tests, so traceability runs through **`Test obligation`**: every normative ID declares `predicate`, `test_template ∈ {unit, integration, contract, property, e2e, perf}`, `boundary_classes`, `failure_scenarios`. Any `REQ`/`Behavior`/`Scenario`/`NFR`/`Contract`/`Invariant`/`Policy` without a `Test obligation` is invalid.
+4.1. **Two-way N:M traceability** ID ↔ test. Before code-gen there are no executable tests, so traceability runs through **`Test obligation`**: every normative ID declares `predicate`, `test_template ∈ {unit, integration, contract, property, e2e, perf}`, `boundary_classes`, `failure_scenarios`, and optionally `sensitivity_checks` (a list of violations to introduce into the implementation; the PR report asks which test failed for each, and no gate reads the field). Any `REQ`/`Behavior`/`Scenario`/`NFR`/`Contract`/`Invariant`/`Policy` without a `Test obligation` is invalid.
 
 4.2. After implementation, every `Test obligation` MUST be materialized into ≥1 executable test with a two-way reference `@covers <partition>:<id>,...` or equivalent.
 
@@ -532,13 +532,15 @@ sdd doctor --rule-version --rules rules/enforcement_registry.md
 
 ```sh
 sdd report --pr-summary --against <base-ref>
-# Emits markdown with 5 sections:
+# Emits markdown with 6 sections:
 #   - Closed Test obligations (mechanical: list of tests with @covers markers)
 #   - Internal decisions (placeholder — agent fills in manually)
 #   - ASSUMPTIONs touched
 #   - Open-Q residuals
 #   - Debt budget delta
-# Paste into PR description; expand «Internal decisions» by hand.
+#   - Oracle sensitivity checks (one bullet per declared `sensitivity_checks` item)
+# Paste into PR description; expand «Internal decisions» by hand and fill in the
+# failing test and the diff for every oracle sensitivity bullet.
 ```
 
 ### B.8 Common pitfalls

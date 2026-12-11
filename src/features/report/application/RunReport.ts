@@ -1,7 +1,8 @@
 /*
- * ENF-007A..ENF-007E: `sdd report --pr-summary` emits a 5-section markdown
+ * ENF-007A..ENF-007E: `sdd report --pr-summary` emits a 6-section markdown
  * block (test obligations, internal decisions, ASSUMPTIONs, Open-Q residuals,
- * debt-budget delta), read-only on the working tree. See spec record.
+ * debt-budget delta, oracle sensitivity checks), read-only on the working
+ * tree. See spec record.
  */
 
 import {
@@ -65,8 +66,40 @@ export async function runReport(
 		lines.push(l);
 	}
 	lines.push("");
+	lines.push(...oracleSensitivitySection(records));
 
 	return { markdown: lines.join("\n") };
+}
+
+/* BEH-089: the spec names the violations a test must catch; the report
+ * asks for the evidence that it does. */
+function oracleSensitivitySection(
+	records: ReadonlyArray<LintRecord>,
+): string[] {
+	const bullets = records.flatMap((record) =>
+		sensitivityChecks(record).map(
+			(violation) =>
+				`- [${record.id}] ${violation} — failing test: <!-- TODO(agent): the test that failed --> — diff: <!-- TODO(agent): the diff that introduced the violation -->`,
+		),
+	);
+	return [
+		"### Oracle sensitivity checks",
+		"",
+		...(bullets.length === 0
+			? ["- _No `sensitivity_checks` declared in scope._"]
+			: bullets),
+		"",
+	];
+}
+
+function sensitivityChecks(record: LintRecord): string[] {
+	const obligation = record.parsed.test_obligation;
+	if (!isRecord(obligation) || !Array.isArray(obligation.sensitivity_checks)) {
+		return [];
+	}
+	return obligation.sensitivity_checks.filter(
+		(check): check is string => typeof check === "string",
+	);
 }
 
 function closedObligationsSection(

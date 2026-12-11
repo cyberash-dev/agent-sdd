@@ -7,7 +7,7 @@
 // @covers sdd-cli:CTR-023
 // @covers sdd-cli:CTR-024
 //
-// `sdd report --pr-summary` emits a 5-section markdown block. Verify the
+// `sdd report --pr-summary` emits a 6-section markdown block. Verify the
 // section order and the placeholder vs. populated rendering.
 
 import assert from "node:assert/strict";
@@ -89,6 +89,7 @@ const REQUIRED_SECTIONS_IN_ORDER: ReadonlyArray<string> = [
 	"### ASSUMPTIONs",
 	"### Open-Q residuals",
 	"### Debt budget delta",
+	"### Oracle sensitivity checks",
 ];
 
 function assertSectionsInOrder(markdown: string): void {
@@ -103,7 +104,7 @@ function assertSectionsInOrder(markdown: string): void {
 	}
 }
 
-test("report --pr-summary on an empty fixture emits all 5 sections in order with placeholder text", async () => {
+test("report --pr-summary on an empty fixture emits all 6 sections in order with placeholder text", async () => {
 	const { root } = await fixtureProject("");
 
 	const r = await runSdd(root, ["report", "--pr-summary"]);
