@@ -10,11 +10,13 @@ this file is the *trigger* layer (when to run what).
 
 | Workflow phase | Command | Expected exit | If non-zero |
 |---|---|---|---|
+| Turning a git repository into an SDD project | `sdd init --partition <name>` | 0 | Exit 1 `already-initialised`: the project has a config or a spec file, do not overwrite. Exit 2 `invalid-partition-name`: fix the name. The scaffolded baseline stays `proposed` until a human approves it |
 | After every spec edit | `sdd lint` | 0 | Fix diagnostics; do not proceed to Implement until 0 |
 | After scope-touching commit | `sdd check` | 0 | Run `sdd refresh > stubs.yaml`; fill Delta/Open-Q stubs in spec; recompute token via `sdd token`; paste into BL block |
 | Before proposing commit | `sdd ready` | 0 | Address violations (uncovered, unapproved, surface_unapproved_ref, semver cascade, debt_budget_increased, etc.); never commit on exit 1 |
 | Before release tag | `sdd ready` | 0 | Same as above; release without exit 0 violates SDD «spec is source of truth» invariant |
-| When promoting `proposed → approved` | `sdd approve --id <X> --approver <human> ...` then `sdd finalize` | 0 + 0 | If `sdd finalize` exits 1 with `proposed-references` — promote referenced IDs first or include them in the same plan |
+| When promoting `proposed → approved` | `sdd approve --id <X> --approver <human> --owner-role <role> --change-request <url> ...` then `sdd finalize` | 0 + 0 | If `sdd finalize` exits 1 with `proposed-references` — promote referenced IDs first or include them in the same plan. For a major-bump Surface pass `--reviewed-test-oracle <ref>` naming the human oracle review (the CLI records it, it does not check it) |
+| When deprecating or removing an ID | `sdd approve --id <X> --target-status deprecated\|removed --approver <human> ...` then `sdd finalize` | 0 + 0 | Same as above; the record must already carry the fields its target status requires (`sunset_version` + `replacement_id`, or `compatibility_action`) |
 | On new checkout / version drift | `sdd doctor --rule-version --rules rules/enforcement_registry.md` | 0 | Investigate `version_mismatch` / `missing_diagnostic` / `stale_diagnostic`; either bump CLI or update `enforcement_registry.md` |
 | Before opening PR | `sdd report --pr-summary --against <base>` | 0 | Paste output into PR description; expand «Internal decisions» section manually (mechanical part is just a skeleton). For every bullet under «Oracle sensitivity checks» introduce the named violation into the implementation, run the unchanged test through the public entry point, record the test that failed and the diff, then revert |
 | Before editing a source file | `sdd context <path>` | 0 | Read the listed records with `sdd record get <id>`. `unbound` means no binding covers the path, not that no requirement applies; `no_bindings` means the spec cannot answer |
@@ -61,7 +63,7 @@ Rules:
 
 ## Spec-file glob (for the lint hook)
 
-Spec files that trigger `sdd lint` reminders are anything matching `**/spec/**/*.md` or paths declared under `lint.spec_files` in `.sdd/config.json`. The hook (`sdd/hooks/sdd-lint-reminder.sh`) is non-blocking — the agent decides whether to actually run `sdd lint` based on whether the change is normative (touched a YAML block with `id:` and `lifecycle.status:`) vs purely descriptive (Context/Glossary edits).
+Spec files that trigger `sdd lint` reminders are anything matching `**/spec/**/*.md` inside a tree that carries `.sdd/config.json`. A spec file declared under `lint.spec_files` outside a `spec/` directory gets no reminder: run `sdd lint` after editing it yourself. The hook (`sdd/hooks/sdd-lint-reminder.sh`) is non-blocking — the agent decides whether to actually run `sdd lint` based on whether the change is normative (touched a YAML block with `id:` and `lifecycle.status:`) vs purely descriptive (Context/Glossary edits).
 
 ## Troubleshooting
 
@@ -88,6 +90,6 @@ Spec files that trigger `sdd lint` reminders are anything matching `**/spec/**/*
 
 - Operational gate definitions: `@sdd/enforcement_registry.md`
 - Methodology principles: `@sdd/spec-driven-development.md` (rule), `@sdd/skills/spec-driven-development/SKILL.md` (full)
-- Hook implementation: `sdd/hooks/sdd-lint-reminder.sh`
+- Hook implementation: `sdd/hooks/sdd-lint-reminder.sh` (lint reminder on Edit/Write), `sdd/hooks/sdd-spec-read-guard.sh` (denies Read/Bash/Grep/Glob of `spec/*.md`; use `sdd record`)
 - Self-review checklist: `@rules/review.md` + `@sdd/review-sdd.md`
 - Workflow integration: `@rules/workflow.md` + `@sdd/workflow-sdd.md`
