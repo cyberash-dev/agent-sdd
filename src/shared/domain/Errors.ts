@@ -11,7 +11,8 @@ export type FailureReason =
 	| "not-a-git-repo"
 	| "head-unborn"
 	| "already-initialised"
-	| "invalid-partition-name";
+	| "invalid-partition-name"
+	| "path-outside-project";
 
 export class CliFailure extends Error {
 	readonly exitCode: ExitCode;

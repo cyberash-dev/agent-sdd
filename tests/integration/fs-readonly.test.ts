@@ -140,6 +140,17 @@ test("sdd record list/get do not mutate spec, config or git refs/objects", async
 	});
 });
 
+test("sdd context does not mutate spec, config or git refs/objects", async () => {
+	// @covers sdd-cli:INV-002
+	// @covers sdd-cli:POL-001
+	const repo = await fixtureRepo();
+
+	await assertReadOnly(repo, async () => {
+		await runSdd(repo.root, ["context", "src/foo.ts", "--format=json"]);
+		await runSdd(repo.root, ["context", "--dangling", "--format=json"]);
+	});
+});
+
 test("config-error path does not mutate spec or git refs/objects", async () => {
 	// @covers sdd-cli:INV-002
 	// @covers sdd-cli:POL-001

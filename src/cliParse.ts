@@ -4,6 +4,7 @@ import {
 	parseInstallArgv,
 	parseRecordArgv,
 } from "./cliParseApprove.js";
+import { parseContextArgv } from "./cliParseContext.js";
 import { parseInitArgv } from "./cliParseInit.js";
 import {
 	isFormat,
@@ -61,6 +62,9 @@ export function parseArgv(argv: readonly string[]): ParsedArgv {
 	}
 	if (subcommand === "init") {
 		return parseInitArgv(rest);
+	}
+	if (subcommand === "context") {
+		return parseContextArgv(rest);
 	}
 	const defaultFormat = subcommand === "refresh" ? "yaml" : "human";
 	let format: OutputFormat = defaultFormat;
@@ -273,6 +277,7 @@ function isSubcommand(value: string | undefined): value is Subcommand {
 		value === "report" ||
 		value === "record" ||
 		value === "install" ||
-		value === "init"
+		value === "init" ||
+		value === "context"
 	);
 }

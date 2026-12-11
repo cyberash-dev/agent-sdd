@@ -1,3 +1,4 @@
+import type { ContextQuery } from "./features/context/ports/inbound/ContextCommand.js";
 import type { InitRequest } from "./features/init/domain/InitRequest.js";
 import type {
 	InstallScope,
@@ -18,7 +19,8 @@ export type Subcommand =
 	| "report"
 	| "record"
 	| "install"
-	| "init";
+	| "init"
+	| "context";
 
 export interface ParsedArgv {
 	mode: "command" | "help" | "version" | "error";
@@ -38,6 +40,7 @@ export interface CommandArgs {
 	record?: RecordArgs;
 	install?: InstallArgs;
 	init?: InitRequest;
+	context?: ContextQuery;
 }
 
 export interface InstallArgs {
@@ -118,6 +121,7 @@ Usage:
   sdd record get <id>       [--format=json|human]
   sdd record set <id>       (--from-file <p> | --content <s>) [--format=json|human]
   sdd record add --after <id> (--from-file <p> | --content <s>) [--format=json|human]
+  sdd context (<path> | --dangling) [--format=json|human]
   sdd install <all|claude|codex> [--scope user|project] [--dry-run] [--format=json|human]
   sdd --help
   sdd --version`;
@@ -141,4 +145,5 @@ export const COMMAND_HELP: Record<Subcommand, string> = {
 	install:
 		"Usage: sdd install <all|claude|codex> [--scope user|project] [--dry-run] [--format=json|human]",
 	init: "Usage: sdd init --partition <name> [--spec-file <p>] [--discovery-scope <p>]... [--baseline-version <v>] [--test-paths <glob>] [--format=json|human]",
+	context: "Usage: sdd context (<path> | --dangling) [--format=json|human]",
 };

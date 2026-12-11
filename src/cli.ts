@@ -19,6 +19,7 @@ import {
 	dispatchReport,
 	dispatchToken,
 } from "./cliDispatch.js";
+import { dispatchContext } from "./cliDispatchContext.js";
 import { COMMAND_HELP, TOP_LEVEL_HELP } from "./cliTypes.js";
 import {
 	failed,
@@ -46,7 +47,7 @@ export async function main(
 		return {
 			exitCode: 2,
 			stdout: "",
-			stderr: `${parsed.message ?? "invalid arguments"}\n${TOP_LEVEL_HELP}\n`,
+			stderr: `${parsed.message ?? "invalid arguments"}\n${parsed.subcommand ? COMMAND_HELP[parsed.subcommand] : TOP_LEVEL_HELP}\n`,
 		};
 	}
 
@@ -85,6 +86,9 @@ export async function main(
 		}
 		if (parsed.subcommand === "init") {
 			return await dispatchInit(parsed, cwd);
+		}
+		if (parsed.subcommand === "context") {
+			return await dispatchContext(parsed, cwd);
 		}
 		if (parsed.subcommand === "ready") {
 			return await dispatchReady(parsed, cwd);

@@ -11,8 +11,10 @@ export interface Footprint {
 	entries: FootprintEntry[];
 }
 
+export type BindingSource = Pick<SpecBlock, "id" | "parsed">;
+
 export function footprint(
-	blocks: readonly SpecBlock[],
+	blocks: readonly BindingSource[],
 	bindingIdPrefix: string,
 	bindingField: string,
 ): Footprint {

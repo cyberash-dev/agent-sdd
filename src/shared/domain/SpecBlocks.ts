@@ -25,10 +25,10 @@ export function blocksById(
 	return blocks.filter((block) => block.id === id);
 }
 
-export function blocksByNeutralPrefix(
-	blocks: readonly SpecBlock[],
+export function blocksByNeutralPrefix<Block extends Pick<SpecBlock, "id">>(
+	blocks: readonly Block[],
 	prefix: string,
-): SpecBlock[] {
+): Block[] {
 	return blocks.filter((block) => neutralId(block.id).startsWith(prefix));
 }
 
