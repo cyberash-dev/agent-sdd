@@ -10,6 +10,8 @@ landed.
 
 ## [Unreleased]
 
+## [2.2.0] — 2026-12-11
+
 ### Added
 
 - **New subcommand `sdd context`.** `sdd context <path>` lists the normative
@@ -39,6 +41,15 @@ landed.
   partition grammar, exit 3 outside a git working tree. Never stages, commits,
   or installs agent rules. Spec: `BEH-081..084`, `CTR-033`, `CTR-034`,
   `POL-005`, `DLT-012`; `SUR-001` takes a minor bump to `0.4.0`.
+
+### Changed
+
+- **Installed rules match the CLI.** `rules/sdd-cli-usage.md` and
+  `rules/workflow-sdd.md` now describe the hooks as they are registered
+  (lint reminder on `Edit|Write` for `**/spec/**/*.md`, spec-read guard on
+  `Read|Bash|Grep|Glob`) and document `sdd init`, `sdd context`,
+  `sdd approve --reviewed-test-oracle` and `--target-status`. Re-run
+  `sdd install` to pick the new text up.
 
 ### Fixed
 
@@ -492,7 +503,8 @@ landed.
 - Shipped via `npm pack` tarball (`@cyberash/sdd-cli@0.1.0.tgz`); npm
   registry publication intentionally out of scope.
 
-[Unreleased]: https://github.com/cyberash-dev/sdd-cli/compare/v2.1.1...HEAD
+[Unreleased]: https://github.com/cyberash-dev/sdd-cli/compare/v2.2.0...HEAD
+[2.2.0]: https://github.com/cyberash-dev/sdd-cli/releases/tag/v2.2.0
 [2.1.1]: https://github.com/cyberash-dev/sdd-cli/releases/tag/v2.1.1
 [2.1.0]: https://github.com/cyberash-dev/sdd-cli/releases/tag/v2.1.0
 [1.3.0]: https://github.com/cyberash-dev/sdd-cli/releases/tag/v1.3.0
